@@ -70,3 +70,49 @@ def cut_wall(m,axis,coordinate,span,thickness,direction,has_grip):
 def create(m):
     for args in [('Y',0,m.ol,S.SIDE_WALL,1,True),('Y',m.ow,m.ol,S.SIDE_WALL,-1,True),('X',0,m.ow,S.END_WALL,1,False),('X',m.ol,m.ow,S.END_WALL,-1,False)]:
         cut_wall(m,*args)
+
+
+def create_floor(m):
+    """Create a support-free, open lattice in the tray floor."""
+    if S.RIB_WIDTH <= 0 or S.RIB_DEPTH <= 0:
+        raise ValueError('RIB_WIDTH and RIB_DEPTH must be positive')
+    if not 15 <= S.FLOOR_CLEAR_OPENING <= 20:
+        raise ValueError('FLOOR_CLEAR_OPENING must be between 15 and 20 mm')
+
+    x0 = S.HALF_END_WALL + S.FLOOR_OPENING_MARGIN
+    x1 = S.HALF_LENGTH - S.FLOOR_OPENING_MARGIN
+    y0 = S.LAYER_WALL + S.FLOOR_OPENING_MARGIN
+    y1 = S.LAYER_WIDTH - S.LAYER_WALL - S.FLOOR_OPENING_MARGIN
+    opening = S.FLOOR_CLEAR_OPENING
+    pitch = opening + S.RIB_WIDTH
+
+    # Longitudinal and transverse ribs leave 16.5 mm nominal clear openings.
+    x = x0
+    while x <= x1:
+        m.extrude(
+            m.rect(x, y0, S.RIB_WIDTH, y1-y0, S.FLOOR),
+            S.RIB_DEPTH,
+            m.ops.JoinFeatureOperation,
+        )
+        x += pitch
+    y = y0
+    while y <= y1:
+        m.extrude(
+            m.rect(x0, y, x1-x0, S.RIB_WIDTH, S.FLOOR),
+            S.RIB_DEPTH,
+            m.ops.JoinFeatureOperation,
+        )
+        y += pitch
+
+    # Remove the nominal 2 mm base floor inside each clear opening.
+    y = y0 + S.RIB_WIDTH
+    while y + opening <= y1:
+        x = x0 + S.RIB_WIDTH
+        while x + opening <= x1:
+            m.extrude(
+                m.rect(x, y, opening, opening, S.FLOOR),
+                -(S.FLOOR + 0.2),
+                m.ops.CutFeatureOperation,
+            )
+            x += pitch
+        y += pitch

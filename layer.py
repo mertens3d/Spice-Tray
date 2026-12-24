@@ -22,8 +22,8 @@ def instance(parent,master,*args):
     return parent.occurrences.addExistingComponent(master,transform(*args))
 
 
-def block(m,x,y,w,d,z,h,op=None):
-    return m.extrude(m.rect(x,y,w,d,z),h,op if op is not None else m.ops.JoinFeatureOperation)
+def block(m,x,y,w,d,z,h,op=None,radius=0):
+    return m.extrude(m.rect(x,y,w,d,z,radius),h,op if op is not None else m.ops.JoinFeatureOperation)
 
 
 def rounded_opening(m,y,x,z,w,h,r,depth):
@@ -91,16 +91,22 @@ def seam_joint(m,y,male,height):
 def half(m,right=False):
     L=S.HALF_LENGTH; W=S.LAYER_WIDTH; t=S.LAYER_WALL; f=S.FLOOR; H=f+S.DEPTH; a=S.HALF_END_WALL
     m.ol,m.ow,m.h=L,W,H
-    block(m,0,0,L,W,0,H,m.ops.NewBodyFeatureOperation)
-    block(m,a,t,L-a,W-2*t,H,-S.DEPTH,m.ops.CutFeatureOperation)
+    block(m,0,0,L,W,0,H,m.ops.NewBodyFeatureOperation,S.CORNER_RADIUS)
+    block(m,a,t,L-a,W-2*t,H,-S.DEPTH,m.ops.CutFeatureOperation,S.CORNER_RADIUS)
     rail(m,t,1); rail(m,W-t,-1)
     c=bay_centers()
     for i,y in enumerate(((c[0]+c[1])/2,W/2,(c[2]+c[3])/2)):
         width=S.SPINE_WIDTH if i==1 else S.BOTTLE_DIVIDER
         block(m,a,y-width/2,L-a,width,f,S.DIVIDER_HEIGHT)
-    # Symmetric row divider: equal outer rows, long bottles in center.
-    boundary=(2*L-121)/2
+    # Symmetric row divider: equal 115 mm outer sections around the middle.
+    boundary=S.OUTER_ROW_CLEAR_LENGTH
     block(m,boundary-S.DIVIDER_THICKNESS/2,t,S.DIVIDER_THICKNESS,W-2*t,f,S.DIVIDER_HEIGHT)
+    # Inward-facing ridge reinforces the upper edge of each end wall.
+    ridge_z=f+S.DEPTH-S.END_WALL_RIDGE_HEIGHT
+    block(m,a,t,S.END_WALL_RIDGE_DEPTH,W-2*t,ridge_z,S.END_WALL_RIDGE_HEIGHT)
+    # Tapered-style gussets at divider intersections, kept outside bottle clear volume.
+    for y,width in ((c[0]-S.BOTTLE_DIVIDER/2,S.BOTTLE_DIVIDER),(W/2-S.SPINE_WIDTH/2,S.SPINE_WIDTH),(c[3]+S.BOTTLE_DIVIDER/2,S.BOTTLE_DIVIDER)):
+        block(m,a,y,S.GUSSET_DEPTH,width,f,S.GUSSET_HEIGHT)
     # Dovetails entirely inside the sidewall envelope; no inward bosses.
     seam_joint(m,t/2,True,H)
     seam_joint(m,W-t/2,False,H)
@@ -115,6 +121,7 @@ def half(m,right=False):
             lattice.cut_wall(m,'Y',W,L,t+S.RAIL_EXTRA,-1,False)
             lattice.cut_wall(m,'X',0,W,a,1,False)
         finally: S.CORNER_MARGIN=old
+    lattice.create_floor(m)
 
 
 def square_bottle(m,length):
@@ -139,7 +146,7 @@ def assembled(m):
         if S.SHOW_BOTTLES:
             group=new(parent,'Mock bottles - toggle visibility here').component
             masters={}; x=0
-            for i,(length,bl) in enumerate(zip((113,121,113),(107.95,114.3,107.95))):
+            for i,(length,bl) in enumerate(zip(S.SECTION_LENGTHS,S.MOCK_LENGTHS)):
                 for j,y in enumerate(bay_centers()):
                     square=S.SQUARE_BOTTLES and j==1
                     args=(x+(length-bl)/2,y,f+S.MOCK_DIAMETER/2)
