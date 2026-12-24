@@ -48,11 +48,23 @@ def bottle(m,length):
     m.extrude(sk,length/n.x,m.ops.NewBodyFeatureOperation)
 
 
-def bay_centers():
-    t=S.LAYER_WALL; w=S.LAYER_WIDTH
-    q=(w-2*t-S.SPINE_WIDTH-2*S.BOTTLE_DIVIDER)/4
-    a=t+q/2
-    return (a,a+q+S.BOTTLE_DIVIDER,w-a-q-S.BOTTLE_DIVIDER,w-a)
+def lane_centers():
+    return tuple(
+        S.LAYER_WALL
+        + i*(S.LANE_CLEAR_WIDTH+S.LANE_DIVIDER_THICKNESS)
+        + S.LANE_CLEAR_WIDTH/2
+        for i in range(S.LANE_COUNT)
+    )
+
+
+def lane_y_bounds():
+    return tuple(
+        (
+            S.LAYER_WALL+i*(S.LANE_CLEAR_WIDTH+S.LANE_DIVIDER_THICKNESS),
+            S.LANE_CLEAR_WIDTH,
+        )
+        for i in range(S.LANE_COUNT)
+    )
 
 
 def joint(m,x,y,female):
@@ -93,24 +105,29 @@ def half(m,right=False):
     m.ol,m.ow,m.h=L,W,H
     exterior=m.rounded_left_end_rect(0,0,L,W,0,S.CORNER_RADIUS)
     body=m.extrude(exterior,H,m.ops.NewBodyFeatureOperation).bodies.item(0)
-    body.name='Spice Tray V13.1 half'
+    body.name='Spice Tray V13.2 half'
     block(m,a,t,L-a,W-2*t,H,-H,m.ops.CutFeatureOperation,0)
     rail(m,t,1); rail(m,W-t,-1)
-    c=bay_centers()
-    for i,y in enumerate(((c[0]+c[1])/2,W/2,(c[2]+c[3])/2)):
-        width=S.SPINE_WIDTH if i==1 else S.BOTTLE_DIVIDER
-        block(m,a,y-width/2,L-a,width,f,S.DIVIDER_HEIGHT)
-    # Longitudinal divider position is derived from 115 mm actual outer clearance,
-    # including the end/ridge/divider/gusset allowances.
-    boundary=S.OUTER_ROW_SECTION_SPAN
-    block(m,boundary-S.DIVIDER_THICKNESS/2,t,S.DIVIDER_THICKNESS,W-2*t,f,S.DIVIDER_HEIGHT)
-    # Inward-facing ridge reinforces the upper edge of each end wall.
-    ridge_z=f+S.DEPTH-S.END_WALL_RIDGE_HEIGHT
-    block(m,a,t,S.END_WALL_RIDGE_DEPTH,W-2*t,ridge_z,S.END_WALL_RIDGE_HEIGHT)
-    # Tapered-style gussets at divider intersections, kept outside bottle clear volume.
-    gusset_x=boundary-S.GUSSET_DEPTH
-    for y,width in ((c[0]-S.BOTTLE_DIVIDER/2,S.BOTTLE_DIVIDER),(W/2-S.SPINE_WIDTH/2,S.SPINE_WIDTH),(c[3]+S.BOTTLE_DIVIDER/2,S.BOTTLE_DIVIDER)):
-        block(m,gusset_x,y,S.GUSSET_DEPTH,width,f,S.GUSSET_HEIGHT)
+    # Four longitudinal lane dividers. Their 1 mm pitch allocation totals 3 mm.
+    for i in range(1,S.LANE_COUNT):
+        y=S.LAYER_WALL+(i-1)*(S.LANE_CLEAR_WIDTH+S.LANE_DIVIDER_THICKNESS)+S.LANE_CLEAR_WIDTH
+        block(m,a,y,L-a,S.LANE_DIVIDER_THICKNESS,f,S.DIVIDER_HEIGHT)
+
+    # Staggered transverse boundaries stay inside individual lanes.
+    stagger_boundary=S.LANE_CLEAR_START_X+S.STAGGERED_LANE_LAYOUT[0]
+    middle_boundary=S.LANE_CLEAR_START_X+S.MIDDLE_LANE_LAYOUT[0]
+    for i,(y,width) in enumerate(lane_y_bounds()):
+        boundary=stagger_boundary if i in (0,S.LANE_COUNT-1) else middle_boundary
+        if boundary-S.TRANSVERSE_DIVIDER_THICKNESS/2 < L:
+            block(
+                m,
+                boundary-S.TRANSVERSE_DIVIDER_THICKNESS/2,
+                y,
+                S.TRANSVERSE_DIVIDER_THICKNESS,
+                width,
+                f,
+                S.DIVIDER_HEIGHT,
+            )
     # Dovetails entirely inside the sidewall envelope; no inward bosses.
     seam_joint(m,t/2,True,H)
     seam_joint(m,W-t/2,False,H)
@@ -150,9 +167,21 @@ def assembled(m):
         if S.SHOW_BOTTLES:
             group=new(parent,'Mock bottles - toggle visibility here').component
             masters={}; x=0
-            for i,(length,bl) in enumerate(zip(S.SECTION_LENGTHS,S.MOCK_LENGTHS)):
-                for j,y in enumerate(bay_centers()):
-                    square=S.SQUARE_BOTTLES and j==1
+            lane_layouts=(
+                S.STAGGERED_LANE_LAYOUT,
+                S.MIDDLE_LANE_LAYOUT,
+                S.MIDDLE_LANE_LAYOUT,
+                S.STAGGERED_LANE_LAYOUT,
+            )
+            lane_lengths=((117.475,82.550,114.300),
+                          (104.775,107.950,101.600),
+                          (101.600,104.775,107.950),
+                          (114.300,82.550,117.475))
+            for i,(layout,lengths) in enumerate(zip(lane_layouts,lane_lengths)):
+                y=lane_centers()[i]
+                x=S.LANE_CLEAR_START_X
+                for j,(length,bl) in enumerate(zip(layout,lengths)):
+                    square=S.SQUARE_BOTTLES and i==1
                     args=(x+(length-bl)/2,y,f+S.MOCK_DIAMETER/2)
                     key=(bl,square)
                     if key not in masters:
@@ -161,7 +190,7 @@ def assembled(m):
                         (square_bottle if square else bottle)(m,bl)
                     else: o=instance(group,masters[key],*args)
                     o.opacity=S.BOTTLE_OPACITY
-                x+=length
+                    x+=length+S.TRANSVERSE_DIVIDER_THICKNESS
     finally: m.root=root
 
 

@@ -24,3 +24,15 @@
 - Documented horizontal dowel, underside plate, and reinforced-dovetail alternatives.
 - Preserved existing dovetails; no final hardware geometry added.
 - Python compile and static dimensional calculations passed.
+
+## V13.2 - 2026-12-23
+- Preserved V13.1 with Git tag `V13.1`.
+- Implemented four staggered longitudinal bottle lanes.
+- Set exact lane clear width to 53.3125 mm.
+- Implemented 120/90/120 and 110/110/110 compartment patterns.
+- Removed the V13.1 full-width end-wall ridge.
+- Retained open floor lattice and continuous perimeter rails.
+- Added middle-compartment clearance across the mating seam.
+- Added static inventory support for 41 measured containers.
+- Established target accommodation at 1-2 mm insertion clearance.
+- Flagged 3 mm insertion clearance as infeasible without layout changes.

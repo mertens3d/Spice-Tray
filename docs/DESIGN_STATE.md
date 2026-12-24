@@ -1,8 +1,8 @@
-# SpiceTray V13 Design State
+# SpiceTray V13.2 Design State
 
 ## Status
 - Baseline: V12 committed as Git root `dbb8936`.
-- Implementation: V13 initial geometry in progress; no Fusion runtime validation claimed.
+- Implementation: V13.2 staggered layout implemented; no Fusion runtime validation claimed.
 - Default: `PART='half'`, yielding one printable half of one tray layer.
 
 ## Approved unambiguous requirements
@@ -19,6 +19,20 @@
 | Floor clear opening | Approved initial range | 15-20 mm |
 | Initial floor clear opening | Proposed | 16.5 mm |
 | Printer nozzle | Measured/specification | 0.4 mm |
+
+## V13.2 approved and derived dimensions
+- Assembled length: 340.65 mm.
+- Assembled width: 222.25 mm.
+- Exterior corner radius: 15 mm.
+- Nominal exterior wall: 3 mm.
+- Lane count: 4.
+- Lane clear width: 53.3125 mm.
+- Lane clear length: 330 mm.
+- Staggered lane pattern: 120/90/120 mm.
+- Middle lane pattern: 110/110/110 mm.
+- Transverse divider thickness: 1.5 mm.
+- Total longitudinal lane-divider thickness: 3 mm.
+- Dimensional allowance: 1.65 mm.
 
 ## Derived V13.1 dimensions
 - V12 assembled length: 347 mm.
@@ -40,10 +54,16 @@
 - V12 model height: 48 mm (calculated).
 
 ## Bottle layout
-The layer is divided into three longitudinal sections and four transverse bays. The actual
-per-bay clear width is 52.0625 mm. The outer rows use 112.52 mm mock bottles. The middle row
-is intentionally shorter; the maximum unobstructed mock length is 70.65 mm. This includes
-the end-wall/ridge and divider-gusset allowances.
+The V13.2 model uses four longitudinal lanes rather than a 3×4 bay grid.
+Each lane has 330 mm clear length. The top and bottom lanes use 120/90/120 mm staggered
+compartments. The two middle lanes use 110/110/110 mm compartments.
+
+The exact transverse lane clear width is 53.3125 mm.
+At 41.275 mm bottle diameter, lateral margin is 6.01875 mm per side.
+
+The 38 target containers shorter than 127 mm can be accommodated with 1-2 mm insertion
+clearance. They cannot all fit with 3 mm insertion clearance without changing the layout.
+The 127, 130.175 and 133.35 mm containers are unaccommodated.
 
 ## Wall and floor
 - Continuous upper/lower side rails remain.
@@ -53,8 +73,8 @@ the end-wall/ridge and divider-gusset allowances.
 - 3 mm wide by 5 mm deep ribs rise from the z=0 printing surface.
 - 16.5 mm square clear openings are repeated over the open lattice field.
 - Calculated lattice open area is 61.2912 percent in the 35535.28125 mm2 half-footprint field.
-- An inward 5 mm deep by 6 mm high end-wall ridge is proposed.
-- Local 12 mm deep by 7 mm high gusset-like blocks reinforce divider intersections.
+- The V13.1 full-width end-wall ridge is removed.
+- Local gussets are restricted to divider planes and unused inter-bottle spaces.
 
 ## Mechanical connection
 The existing male/female dovetails remain. A replacement pin/screw/captive-nut scheme is not
@@ -71,5 +91,7 @@ implemented pending hardware size, location, and assembly-direction approval.
 ## Known geometry conflicts
 - The modeled tote width is 215.90 mm while the V13 tray is 222.25 mm wide; no physical tote
   width measurement is present.
-- The middle section is shorter than the tallest measured bottle.
+- At 3 mm insertion clearance, the 38 target bottles do not fit the stated compartment layout.
+- No Fusion runtime or slicer validation has been performed.
+- The mating seam is clear of the central staggered compartments in the current pattern.
 - No Fusion runtime or slicer validation has been performed.

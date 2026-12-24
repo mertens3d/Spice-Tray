@@ -1,273 +1,268 @@
-# SpiceTray V13.1 Coordination Handoff
+# SpiceTray V13.2 Coordination Handoff
 
-## 1. Current version and implementation status
-V13.1 geometry cycle complete for the active project.
+## 1. Current implementation status
+V13.2 staggered compartment geometry is implemented in the active project.
 
-Implemented:
-- 340.65 mm assembled length and 222.25 mm assembled width.
-- 15 mm exterior corner radius, limited to the two exterior ends of the assembled pair.
-- 3 mm nominal wall and 3 mm end-wall thickness.
-- 115 mm actual unobstructed outer-row bottle clearance.
-- 112.52 mm mock bottles in the outer longitudinal rows.
-- Maximum calculated middle-row bottle length of 70.65 mm.
-- No continuous 2 mm floor; open 3 mm x 5 mm rib lattice.
-- 16.5 mm lattice clear openings.
-- End-wall ridges and divider-aligned gussets.
-- 180-degree identical interchangeable half geometry.
-- Preserved existing dovetails.
+- Baseline preserved: Git tag `V13.1`, commit `62d8ca4`.
+- Active dimension set: 340.65 mm length, 222.25 mm width.
+- Exterior corner radius: 15 mm.
+- Nominal exterior wall: 3 mm.
+- Default output: one printable half.
+- Four longitudinal lanes.
+- Each lane has 330 mm of clear compartment length.
+- Existing dovetails remain.
+- No replacement hardware or stacking geometry added.
+- No Fusion runtime or physical-print validation claimed.
 
-No alternate hardware is implemented. No Fusion runtime, slicer, volume, or physical print validation
-has been performed.
+## 2. Source files
+- `SpiceTray.py`: preserved Fusion entry point.
+- `src/config.py`: V13.2 dimensions and inventory data.
+- `src/model.py`: Fusion API boundary helpers.
+- `src/assembly/layer.py`: staggered lane layout, rails, dividers and assembled visualization.
+- `src/geometry/lattice.py`: open floor lattice and open-area calculation.
+- `src/utils/inventory.py`: inventory and clearance sensitivity report.
+- `AGENTS.md`: persistent agent instructions.
+- `docs/DESIGN_STATE.md`: mechanical state.
+- `docs/CHANGELOG.md`: change record.
+- `docs/versions/V13.1.md`: preserved V13.1 report.
 
-## 2. Source files and responsibilities
-- `SpiceTray.py`: preserved Fusion entry point and private package loader.
-- `SpiceTray.manifest`: preserved manifest.
-- `src/config.py`: millimeter configuration and derived dimensions.
-- `src/model.py`: Fusion sketch/extrusion and unit boundary helpers.
-- `src/assembly/layer.py`: half and assembled tray geometry.
-- `src/assembly/legacy_tray.py`: legacy standalone tray body.
-- `src/geometry/lattice.py`: wall openings and through-hole floor lattice.
-- `src/geometry/stacking.py`: legacy stacking geometry, disabled.
-- `src/geometry/handles.py`: legacy handle geometry, disabled.
-- `src/utils/units.py`: millimeter-to-centimeter support.
-- `AGENTS.md`: persistent coding and validation instructions.
-- `docs/DESIGN_STATE.md`: mechanical design authority.
-- `docs/CHANGELOG.md`: chronological record.
-
-## 3. Changed parameters
-| Parameter | V13.1 value | Unit | Status |
-|---|---:|---|---|
-| `ASSEMBLED_LENGTH` | 340.65 | mm | provisionally approved |
-| `ASSEMBLED_WIDTH` | 222.25 | mm | provisionally approved |
-| `CORNER_RADIUS` | 15.0 | mm | provisionally approved |
-| `LAYER_WALL` | 3.0 | mm | provisionally approved |
-| `END_WALL_THICKNESS` | 3.0 | mm | calculated |
-| `OUTER_ROW_CLEAR_LENGTH` | 115.0 | mm | approved actual clear target |
-| `END_WALL_RIDGE_DEPTH` | 5.0 | mm | proposed |
-| `MIDDLE_ROW_DIVIDER_GUSSET_DEPTH` | 12.0 | mm | proposed |
-| `OUTER_ROW_SECTION_SPAN` | 135.0 | mm | derived |
-| `MIDDLE_ROW_CLEAR_LENGTH` | 70.65 | mm | calculated maximum |
-| `SECTION_LENGTHS` | (135.0,70.65,135.0) | mm | calculated |
-| `COMPARTMENT_CLEAR_WIDTH` | 52.0625 | mm | exact calculated |
-| `RIB_WIDTH` | 3.0 | mm | approved |
-| `RIB_DEPTH` | 5.0 | mm | approved |
-| `FLOOR_CLEAR_OPENING` | 16.5 | mm | provisionally approved |
-| `FLOOR` | 2.0 | mm | legacy value only; no continuous floor |
-
-The middle mock bottle length is no longer 112.52 mm. It is set to 70.65 mm.
-
-## 4. Complete current parameter table
+## 3. Complete mechanical parameter table
 | Parameter | Value | Unit |
 |---|---:|---|
-| `ASSEMBLED_LENGTH` | 340.65 | mm |
-| `ASSEMBLED_WIDTH` | 222.25 | mm |
-| `HALF_LENGTH` | 170.325 | mm |
-| `DEPTH` | 46.0 | mm |
-| `LAYER_WALL` | 3.0 | mm |
-| `HALF_END_WALL` | 3.0 | mm |
-| `CORNER_RADIUS` | 15.0 | mm |
-| `TOP_RAIL` | 12.0 | mm |
-| `BOTTOM_RAIL` | 7.0 | mm |
-| `RAIL_EXTRA` | 1.0 | mm |
-| `RAIL_FLAT` | 3.0 | mm |
-| `DIVIDER_HEIGHT` | 12.0 | mm |
-| `DIVIDER_THICKNESS` | 1.5 | mm |
-| `BOTTLE_DIVIDER` | 2.0 | mm |
-| `SPINE_WIDTH` | 4.0 | mm |
-| `RIB_WIDTH` | 3.0 | mm |
-| `RIB_DEPTH` | 5.0 | mm |
-| `FLOOR_CLEAR_OPENING` | 16.5 | mm |
-| `END_WALL_RIDGE_HEIGHT` | 6.0 | mm |
-| `END_WALL_RIDGE_DEPTH` | 5.0 | mm |
-| `GUSSET_HEIGHT` | 7.0 | mm |
-| `GUSSET_DEPTH` | 12.0 | mm |
-| `MOCK_DIAMETER` | 41.275 | mm |
-| `MOCK_LENGTHS` | (112.52,70.65,112.52) | mm |
-| `BOTTLE_OPACITY` | 0.30 | fraction |
-| `TOTE_LENGTH` | 349.25 | mm |
-| `TOTE_WIDTH` | 215.90 | mm, assumed |
-| `TOTE_HEIGHT` | 155.0 | mm, assumed |
+| Assembled length | 340.65 | mm |
+| Assembled width | 222.25 | mm |
+| Half length | 170.325 | mm |
+| Exterior corner radius | 15.0 | mm |
+| Nominal exterior side wall | 3.0 | mm |
+| Total exterior end-wall thickness | 6.0 | mm |
+| Body depth | 46.0 | mm |
+| Floor base | 0.0, removed | mm |
+| Floor rib width | 3.0 | mm |
+| Floor rib depth | 5.0 | mm |
+| Floor clear opening | 16.5 | mm |
+| Upper perimeter rail | 12.0 | mm |
+| Lower perimeter rail | 7.0 | mm |
+| Divider height above lattice | 12.0 | mm |
+| Lane count | 4 | lanes |
+| Lane clear length | 330.0 | mm |
+| Lane clear width | 53.3125 | mm |
+| Longitudinal lane divider thickness | 1.0 | mm each |
+| Total lane-divider thickness | 3.0 | mm |
+| Transverse divider thickness | 1.5 | mm |
+| Dimensional allowance | 1.65 | mm |
+| Divided allowance per exterior | 0.825 | mm |
+| Staggered lane pattern | 120/90/120 | mm |
+| Middle lane pattern | 110/110/110 | mm |
+| Mock bottle diameter | 41.275 | mm |
 
-## 5. Overall and half-tray dimensions
-- Assembled length: 340.65 mm.
-- Assembled width: 222.25 mm.
-- Single half length: 170.325 mm.
-- Single half width: 222.25 mm.
-- Calculated model height: 48 mm.
-- Corner rounding is applied to the exterior X=0 end in the half model. The mating X=L seam
-  remains square. Mirroring the identical half by 180 degrees produces four rounded assembled
-  exterior corners and two square mating faces.
+## 4. Top-view lane layout
+```text
+                         Mating seam
+                              |
+3.825  123.825 125.325 215.325 216.825 336.825
+  |       |        |        |        |       |
+| 120 mm  | 90 mm |  120 mm  |
+| 110 mm  |   110 mm    |110|
+| 110 mm  |   110 mm    |110|
+| 120 mm  | 90 mm |  120 mm  |
+```
 
-## 6. Exact compartment dimensions
-The transverse width is calculated from:
+Exact assembled boundaries:
+- Exterior clear start: 3.825 mm.
+- Top/bottom first transverse boundary: 123.825-125.325 mm.
+- Top/bottom second transverse boundary: 215.325-216.825 mm.
+- Middle-lane first boundary: 113.825-115.325 mm.
+- Middle-lane second boundary: 225.325-226.825 mm.
+- Exterior clear end: 336.825 mm.
 
-`222.25 - 2*3.0 - 2*2.0 - 4.0 = 208.25 mm`
+The 0.825 mm allowances at each end are outside the 330 mm lane clear length. The three
+compartment segment lengths remain exactly 120/90/120 or 110/110/110 mm.
 
-Four equal clear bays:
+## 5. Actual compartment dimensions
+Transverse clear width:
 
-`208.25 / 4 = 52.0625 mm`
+`(222.25 - 6.0 - 3.0) / 4 = 53.3125 mm`
 
-Each compartment therefore has:
-- Clear width: 52.0625 mm.
-- Nominal 41.275 mm mock bottle diameter.
-- Nominal lateral margin: `(52.0625 - 41.275) / 2 = 5.39375 mm` per side.
+Thus each lane has 53.3125 mm clear width.
 
-Outer row actual clearance:
+Longitudinal clear segments:
+- Staggered outer lanes: 120.0 mm, 90.0 mm, 120.0 mm.
+- Two middle lanes: 110.0 mm, 110.0 mm, 110.0 mm.
+- Every lane sums to 330.0 mm clear length.
 
-`3 mm end wall + 5 mm end ridge + 115 mm unobstructed length + 12 mm divider gusset`
+Nominal lateral margin for a 41.275 mm bottle:
 
-The usable outer-row length is 115 mm between the ridge inner face and the gusset inner face.
-The 112.52 mm mock bottles therefore fit with 2.48 mm longitudinal clearance.
+`(53.3125 - 41.275) / 2 = 6.01875 mm`
 
-Middle row maximum:
+## 6. Inventory
+Measured inventory in mm:
 
-`340.65 - 2*(3 + 5 + 115 + 12) = 70.65 mm`
+| Length | Quantity |
+|---:|---:|
+| 53.975 | 7 |
+| 57.150 | 5 |
+| 82.550 | 1 |
+| 101.600 | 3 |
+| 104.775 | 7 |
+| 107.950 | 4 |
+| 114.300 | 6 |
+| 117.475 | 5 |
+| 127.000 | 1 |
+| 130.175 | 1 |
+| 133.350 | 1 |
 
-This is the unobstructed assembled center length after both end-wall/ridge allowances and
-both divider-gusset allowances.
+Total: 41 containers. Target: 38 containers shorter than 127 mm.
 
-## 7. Floor, wall, rail, divider, and gusset dimensions
-- Continuous floor skin removed.
-- Rib width: 3.0 mm.
-- Rib depth: 5.0 mm upward from z=0.
-- Clear openings: 16.5 mm.
-- Perimeter ribs and rails provide local attachment.
-- Side/end walls: 3.0 mm nominal.
-- Upper rail: 12.0 mm.
-- Lower rail: 7.0 mm.
-- Internal divider height: 12.0 mm above floor.
-- End-wall ridge: 5.0 mm inward, 6.0 mm high.
-- Gussets: 12.0 mm deep, 7.0 mm high; aligned with divider intersections.
-- Dividers and rails remain local solid structural areas.
+### Compartment capacity
+Across three identical layers:
+- 120 mm compartments: 12.
+- 110 mm compartments: 18.
+- 90 mm compartments: 6.
+- Total compartment cells: 36.
 
-## 8. Floor lattice open-area percentage
-For the half-footprint lattice field:
-- Field width: `170.325 - 2*3 = 164.325 mm`.
-- Field height: `222.25 - 2*3 = 216.250 mm`.
-- Field area: `35535.28125 mm2`.
-- Repeating pitch: `16.5 + 3 = 19.5 mm`.
-- Full 16.5 mm openings along X: 8.
-- Full 16.5 mm openings along Y: 10.
-- Open area: `8*10*16.5*16.5 = 21780 mm2`.
-- Open-area percentage: `21780/35535.28125*100 = 61.2912 percent`.
+Two 120 mm cells are needed for paired short bottles. One 110 mm cell is also suitable for
+a pair of 53.975 mm bottles at 1-2 mm insertion clearance.
 
-This is a geometric grid estimate; rib intersections and perimeter effects are not included in
-the open count. It is not a Fusion volume measurement.
+### Exact aggregate allocation
+For 1 mm insertion clearance:
+- 120 mm:
+  - 114.300 mm × 6
+  - 117.475 mm × 5
+  - 53.975 + 57.150 mm pair × 1
+- 110 mm:
+  - 101.600 mm × 3
+  - 104.775 mm × 7
+  - 107.950 mm × 4
+  - 53.975 + 53.975 mm pair × 1
+  - 57.150 mm × 1
+  - 53.975 mm × 1
+  - 57.150 mm × 1 additional in the three 110 mm spare cells
+- 90 mm:
+  - 82.550 mm × 1
+  - 53.975 mm × 3
+  - 57.150 mm × 2
 
-## 9. Vertical space budget
-Measured V12 clearance above prototype: `111.125 mm`.
-V12 prototype/model height: `48 mm`.
+This allocation fills all 36 compartment cells after the two pairs are included.
 
-Available height to the usable upper boundary:
+### Per-layer distribution
+Layer 1:
+- 120: 114.300×2, 117.475×2.
+- 110: 101.600, 104.775×2, 107.950, pair(53.975×2), 57.150.
+- 90: 82.550, 53.975.
 
-`111.125 + 48 = 159.125 mm`
+Layer 2:
+- 120: 114.300×2, 117.475×2.
+- 110: 101.600, 104.775×2, 107.950, 57.150, 53.975.
+- 90: 57.150, 53.975.
 
-Three V13.1 layers at 48 mm each require `144 mm`.
-Residual height: `15.125 mm`.
+Layer 3:
+- 120: 114.300×2, 117.475, pair(53.975+57.150).
+- 110: 101.600, 104.775×3, 107.950×2.
+- 90: 57.150, 53.975.
 
-The residual should retain lid clearance, stacking engagement, and strap clearance. No final
-stacking geometry has been selected.
+The 110 mm pair compartment has clearance `110 - (53.975+53.975+insertion)`.
+- 1 mm insertion: 2.05 mm.
+- 2 mm insertion: 1.05 mm.
+- 3 mm insertion: -0.95 mm, so it does not fit.
 
-## 10. Lifting strap slot verification
-Static geometry parameters:
-- Slot length: 24 mm.
-- Slot height: 6 mm.
-- Corner radius: 2.5 mm.
-- Through depth: wall plus rail extra plus 0.3 mm.
-- Current slot center: X=30 mm.
-- Height window: Z=37-43 mm.
+The 120 mm pair compartment has clearance:
+- 53.975+57.150=111.125 mm.
+- 1 mm insertion: 7.875 mm.
+- 2 mm insertion: 6.875 mm.
+- 3 mm insertion: 5.875 mm.
 
-The slot does not intersect the 48 mm model top/bottom envelope and reaches through the sidewall
-in the current single-half implementation. Staggering occurs through 180-degree assembly rotation.
-Fusion profile execution and webbing clearance remain unvalidated.
+### Sensitivity
+| Insertion clearance | 38 shorter-than-5-inch bottles |
+|---|---|
+| 1 mm | Accommodated |
+| 2 mm | Accommodated |
+| 3 mm | Not accommodated in the stated layout |
 
-## 11. Mechanical connection alternatives
-### A. Horizontal steel alignment dowels with retaining screws
-- Dowels: M6 or 6 mm hardened stainless pins, 30-40 mm engagement across the assembled seam.
-- Retaining screws: M4 x 16-20 mm countersunk or socket-head screws.
-- Plastic: 8-12 mm minimum local boss diameter and 12 mm minimum edge spacing.
-- Procedure: Seat dowels into one half, place second half, insert screws into opposite half/recess.
-- Load path: Pins resist lateral shear and rotation; screws clamp the split faces.
-- Tool access: Socket/driver reaches from top or seam face; leave screw heads recessed.
-- Printability: Sleeves/bosses should be horizontal or bridged minimally.
-- Interference: Keep two pins on the sidewall envelope and outside bottle/lattice fields.
+Unaccommodated at all clearances:
+- 127.000 mm × 1
+- 130.175 mm × 1
+- 133.350 mm × 1
 
-### B. Recessed underside metal joining plates
-- Plate: 25-40 mm long, 15-20 mm wide, 2 mm thick 304 steel.
-- Fasteners: M4 machine screws, 12-16 mm nominal length.
-- Captive nuts: M4 square/hex nuts or threaded inserts sized to 6-8 mm wide boss pockets.
-- Plastic: 6-8 mm solid boss thickness plus 2 mm plate recess.
-- Procedure: Bed plate in a removable recess, add captive nuts or nuts in square pockets, lower
-  halves together, and tighten from below.
-- Load path: Plate distributes clamp and shear at two localized seam zones.
-- Tool access: Screwdriver from underside; four-way or recessed access must remain unobstructed.
-- Printability: Recessed pockets require a flat underside and may add local supports.
-- Interference: Plate recess must stay outside bottles and lattice clear holes.
+Remaining spare target compartments: 0.
 
-### C. Existing dovetails with localized reinforcement
-- Retain V12 male/female dovetail proportions.
-- Reinforce with 10-12 mm deep local sidewall bosses and 6-8 mm end ribs.
-- Plastic: 6-10 mm at each dovetail and 3 mm nominal wall elsewhere.
-- Procedure: Rotate/slide halves together along the existing seam direction, then inspect end slack.
-- Load path: Dovetail faces carry shear and vertical locating loads; bosses prevent local crush.
-- Tool access: No separate fastener tool; visual inspection only.
-- Printability: Existing dovetails remain geometrically sloped but are not Fusion-validated.
-- Interference: Reinforcement must remain in the sidewall envelope and below/away from bottle clear
-  volumes.
+At 3 mm insertion, the layout cannot accommodate the 38 target bottles without moving
+bottle classes or changing compartment geometry. The 114.300 mm and 117.475 mm bottles
+require all 12 of the 120 mm cells, leaving no practical 120 mm cell for a two-short-bottle
+pair.
 
-No option is implemented. All proposed hardware remains removable and no epoxy or heat-set embedding
-is used.
+## 7. Reinforcement
+The V13.1 full-width inward ridge and gusset blocks are removed.
 
-## 12. Mechanical connection status
-Existing dovetails remain enabled. Steel pin, joining plate, and screw/nut geometry are not added.
-Identical halves and 180-degree rotation remain unchanged.
+- Continuous 3 mm exterior end walls remain.
+- Continuous upper/lower perimeter rails remain.
+- Lane dividers are 1 mm walls repeated across three positions.
+- Transverse divider walls are 1.5 mm thick inside individual staggered lanes.
+- Local 3 mm deep gussets may be placed in transverse-divider planes.
+- Gussets are 7 mm high and remain in divider material, not bottle clear volume.
+- Rounded exterior corners are outside the four lane centers and 41.275 mm bottle envelopes.
+- Square, round and octagonal bottle envelopes retain at least 6.01875 mm lateral lane margin.
 
-## 13. Files modified
-- `src/config.py`
-- `src/model.py`
-- `src/assembly/layer.py`
-- `src/assembly/legacy_tray.py`
-- `src/geometry/lattice.py`
-- `src/geometry/stacking.py`
-- `src/geometry/handles.py`
-- `src/geometry/__init__.py`
-- `src/assembly/__init__.py`
-- `src/utils/units.py`
-- `SpiceTray.py`
-- `AGENTS.md`
-- `docs/DESIGN_STATE.md`
-- `docs/HANDOFF.md`
-- `docs/CHANGELOG.md`
+## 8. Seam interference
+The mating seam is X=170.325 mm.
 
-## 14. Validation performed
-- Python compileall passed using the cached runtime.
-- Configuration derivations passed as a static Python calculation.
-- Exact width: 52.0625 mm.
-- Middle usable length: 70.65 mm.
-- Floor field area: 35535.28125 mm2.
-- Floor open area: 21780 mm2.
-- Floor open percentage: 61.2912 percent.
-- No Fusion runtime, slicer, volume, or print validation performed.
+- The top/bottom 90 mm compartments span X=125.325-215.325 mm and are not cut at the seam.
+- The two middle 110 mm compartments span 115.325-225.325 mm and are not cut at the seam.
+- No 1.5 mm transverse divider is placed at X=170.325 mm.
+- Each half receives only one staggered transverse divider in each lane.
+- Rotating the second half 180 degrees places its divider at the second assembled boundary.
+- The identical halves remain interchangeable and the seam adds no central partition.
 
-## 15. Geometry conflicts and unresolved questions
-- Confirm that the 115 mm value is required at the actual ridge/gusset-facing envelope.
-- Confirm whether 70.65 mm middle clearance is acceptable.
-- Confirm that the 12 mm divider gussets do not over-intrude into usable compartments.
-- Confirm the modeled tote width remains 215.90 mm versus the 222.25 mm tray.
-- Confirm whether 15 mm corner rounding should be implemented as vertical edge radius only.
-- Approve a final corner-rounding sketch/fillet method after Fusion review.
-- Approve a final connection alternative and hardware dimensions.
-- Confirm stacking gap, lid clearance, strap clearance, and bottle-overlap constraints.
+## 9. Floor and wall lattice
+- Continuous 2 mm floor removed.
+- 3 mm wide ribs at z=0-5 mm.
+- Approximately 16.5 mm through-hole openings.
+- Flat z=0 printing surface.
+- Perimeter ribs and rails connect the lattice.
+- Enlarged wall openings remain.
 
-## 16. Recommended physical measurements and prototype tests
-No printing yet. Perform Fusion section and feature-profile review first.
+For the half-field:
+- X span: 164.325 mm.
+- Y span: 216.250 mm.
+- Field area: 35535.28125 mm2.
+- Openings: approximately 8 by 10.
+- Open area: 21780 mm2.
+- Open-area percentage: 61.2912%.
 
-After geometry review:
-- Verify all four exterior corners and square seam faces.
-- Measure bottle-clear width from wall/divider faces.
-- Measure bottle-clear outer length with mock 112.52 mm bottle.
-- Measure middle-row mock fit.
-- Inspect lattice profile in a thin slab or straight section.
-- Verify the 24x6 mm lifting slots in actual sidewall geometry.
-- Measure tote lid clearance and strap path.
-- Reserve 15.125 mm for the complete three-layer/lid/strap assembly.
+## 10. Connections and stacking
+- Existing dovetails remain temporarily.
+- Localized dovetail reinforcement may remain within the sidewall envelope.
+- Replacement pins, plates or captive hardware are not implemented.
+- Stacking geometry remains disabled.
+- The 24×6 mm lifting strap slots remain in the side rails.
+
+## 11. Visualization
+The assembled model remains optional:
+- 112.52 mm long ghost bottle class.
+- 107.95 mm medium ghost bottle class.
+- 82.55 mm short ghost bottle class.
+- 53.975/57.150 mm paired ghost bottle class.
+- Bottle visibility remains toggled by `SHOW_BOTTLES`.
+- 180-degree assembled visualization remains available under `PART='assembled'`.
+
+## 12. Outstanding mechanical decisions
+1. Approve 1-2 mm insertion clearance as the practical target.
+2. Decide whether 127 mm and longer containers are outside the scope or require a separate compartment.
+3. Approve or revise the 90 mm staggered compartment size.
+4. Approve lane-divider and gusset print/reinforcement thickness.
+5. Confirm the tote width and strap path.
+6. Approve the dovetail reinforcement approach.
+7. Do not finalize stacking geometry until lid and strap clearance are measured.
+
+## 13. Validation
+Static validation completed:
+- Python compileall passed.
+- Lane clear width: 53.3125 mm.
+- Lane clear lengths sum to 330 mm.
+- Exterior length: 340.65 mm.
+- Seam position inside the 90 and 110 mm middle segments.
+- Target inventory: 38 containers.
+- 1 mm and 2 mm clearance pass.
+- 3 mm clearance fails for the layout.
+- Floor open-area percentage: 61.2912%.
+
+No Fusion runtime, volume, slicer or physical-fit validation was performed.
