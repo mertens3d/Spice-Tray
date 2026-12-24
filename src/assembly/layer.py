@@ -3,6 +3,7 @@ import math
 import adsk.core
 from .. import config as S
 from ..geometry import lattice
+from ..geometry.dividers import transition_arc_points
 
 
 def transform(x=0,y=0,z=0,angle=0):
@@ -67,50 +68,53 @@ def interior_divider_centers():
     )
 
 
-def joint(m,x,y,female):
-    g=S.JOINT_CLEARANCE if female else 0
-    pts=[(x-0.3-g,y-2-g),(x+S.JOINT_LENGTH+g,y-3.5-g),
-         (x+S.JOINT_LENGTH+g,y+3.5+g),(x-0.3-g,y+2+g)]
-    sk=m.root.sketches.add(m.root.xYConstructionPlane)
-    m.polygon(sk,[m.point(*v) for v in pts])
-    m.extrude(sk,S.FLOOR+S.DIVIDER_HEIGHT+(0.2 if female else 0),
-              m.ops.CutFeatureOperation if female else m.ops.JoinFeatureOperation)
+def fit_stage(m, stage):
+    """Recenter after major features without changing the camera orientation."""
+    if m.tracker:
+        m.tracker.stage(stage, stage)
+        if m.tracker.cancelled:
+            raise RuntimeError("SpiceTray run cancelled by user")
+    viewport = m.app.activeViewport
+    viewport.fit()
+    viewport.refresh()
+    adsk.doEvents()
 
 
-def rail(m,y,sign):
-    # Side rail cross-section in YZ, swept along the half.
-    t=S.LAYER_WALL; e=S.RAIL_EXTRA; f=S.FLOOR; H=f+S.DEPTH
-    for pts in [[(0,f),(e,f),(e,f+S.RAIL_FLAT),(0,f+S.RAIL_FLAT+e)],
-                [(0,H-S.RAIL_FLAT-e),(e,H-S.RAIL_FLAT),(e,H),(0,H)]]:
-        sk=m.wall_sketch('X',0)
-        m.wall_polygon(sk,'X',0,[(y+sign*u,z) for u,z in pts])
-        n=adsk.core.Vector3D.create(0,0,1); n.transformBy(sk.transform)
-        m.extrude(sk,S.HALF_LENGTH/n.x,m.ops.JoinFeatureOperation)
+def raised_divider_end(m, center_y, height):
+    """Join an S-shaped pair of tangent arcs to the end wall and divider."""
+    bottom = S.RIB_DEPTH + S.INTERIOR_DIVIDER_HEIGHT
+    x0 = S.HALF_END_WALL
+    x1 = x0 + S.RAISED_END_FLAT_LENGTH
+    span = S.RAISED_END_TRANSITION_LENGTH
+    start, middle1, join, middle2, end = transition_arc_points(x1, height, bottom, span)
+    y = center_y - S.INTERIOR_DIVIDER_THICKNESS/2
+    sk = m.wall_sketch('Y', y)
 
+    def p(x, z):
+        return sk.modelToSketchSpace(adsk.core.Point3D.create(x/10, y/10, z/10))
 
-def seam_joint(m,y,male,height):
-    L=S.HALF_LENGTH; g=S.JOINT_CLEARANCE if not male else 0
-    if getattr(m,"tracker",None):
-        m.tracker.stage("Dovetails","Generating temporary dovetail joint")
-    # Male and female are paired by 180 degree rotation of the same half.
-    if male:
-        pts=[(L-.4,y-2),(L+5,y-3.5),(L+5,y+3.5),(L-.4,y+2)]
-    else:
-        pts=[(L+.4,y-2-g),(L-5-g,y-3.5-g),(L-5-g,y+3.5+g),(L+.4,y+2+g)]
-    sk=m.root.sketches.add(m.root.xYConstructionPlane)
-    m.polygon(sk,[m.point(*v) for v in pts])
-    m.extrude(sk,height,m.ops.JoinFeatureOperation if male else m.ops.CutFeatureOperation)
+    lines = sk.sketchCurves.sketchLines
+    arcs = sk.sketchCurves.sketchArcs
+    lines.addByTwoPoints(p(x0-0.05, bottom), p(x0-0.05, height))
+    lines.addByTwoPoints(p(x0-0.05, height), p(x1, height))
+    arcs.addByThreePoints(p(*start), p(*middle1), p(*join))
+    arcs.addByThreePoints(p(*join), p(*middle2), p(*end))
+    lines.addByTwoPoints(p(x1+span, bottom), p(x0-0.05, bottom))
+    normal = adsk.core.Vector3D.create(0, 0, 1)
+    normal.transformBy(sk.transform)
+    m.extrude(sk, S.INTERIOR_DIVIDER_THICKNESS/normal.y, m.ops.JoinFeatureOperation)
 
 
 def concave_fillet(m,y,radius,at_exterior=False):
     """Extrude 5 mm quarter-radius transitions along one half length."""
     if m.tracker:
         m.tracker.stage("Curved base fillets","Generating curved base fillet")
-    s=m.wall_sketch('X',0)
+    start_x = S.CORNER_RADIUS if at_exterior else S.HALF_END_WALL
+    s=m.wall_sketch('X',start_x)
     z0=S.RIB_DEPTH
     z1=z0+radius
     def p(v,z):
-        xyz=(0,v,z)
+        xyz=(start_x,v,z)
         return s.modelToSketchSpace(adsk.core.Point3D.create(*(n/10 for n in xyz)))
     edges=(-1,1) if not at_exterior else (
         (1,) if y<S.LAYER_WIDTH/2 else (-1,)
@@ -124,11 +128,12 @@ def concave_fillet(m,y,radius,at_exterior=False):
         b=p(cx-radius/math.sqrt(2) if side>0 else cx+radius/math.sqrt(2),
              z0+radius-radius/math.sqrt(2))
         c=p(outer,z0)
-        s.sketchCurves.sketchLines.addByTwoPoints(p(side_y,z0),a)
+        s.sketchCurves.sketchLines.addByTwoPoints(p(side_y,z0-0.05),a)
         s.sketchCurves.sketchArcs.addByThreePoints(a,b,c)
-        s.sketchCurves.sketchLines.addByTwoPoints(c,p(side_y,z0))
+        s.sketchCurves.sketchLines.addByTwoPoints(c,p(outer,z0-0.05))
+        s.sketchCurves.sketchLines.addByTwoPoints(p(outer,z0-0.05),p(side_y,z0-0.05))
     n=adsk.core.Vector3D.create(0,0,1); n.transformBy(s.transform)
-    m.extrude(s,S.HALF_LENGTH/n.x,m.ops.JoinFeatureOperation)
+    m.extrude(s,(S.HALF_LENGTH-start_x)/n.x,m.ops.JoinFeatureOperation)
 
 
 def half(m,right=False):
@@ -139,9 +144,27 @@ def half(m,right=False):
         m.tracker.log.operation_start("Exterior walls and perimeter rails","Round exterior vertical corners")
     exterior=m.rounded_left_end_rect(0,0,L,W,0,S.CORNER_RADIUS)
     body=m.extrude(exterior,H,m.ops.NewBodyFeatureOperation).bodies.item(0)
-    body.name='Spice Tray V13.3 half'
-    block(m,a,t,L-a,W-2*t,H,-H,m.ops.CutFeatureOperation,0)
-    rail(m,t,1); rail(m,W-t,-1)
+    body.name='Spice Tray V13.4 half'
+    cavity=m.rounded_left_end_rect(a,t,L-a,W-2*t,H,S.CORNER_RADIUS-t)
+    m.extrude(cavity,-H,m.ops.CutFeatureOperation)
+    fit_stage(m,"Exterior walls")
+    # Openings are cut before the protected beams and rails are joined.
+    if S.ENABLE_LATTICE:
+        lattice.cut_perimeter_lattice(m,'Y',0,L,1)
+        lattice.cut_perimeter_lattice(m,'Y',W,L,-1)
+        lattice.cut_perimeter_lattice(m,'X',0,W,1)
+    fit_stage(m,"Perimeter wall lattice")
+    # Form a continuous rounded top rail by reopening its inner profile.
+    z_top=H-S.TOP_RAIL
+    top_outer=m.rounded_left_end_rect(0,0,L,W,z_top,S.CORNER_RADIUS)
+    m.extrude(top_outer,S.TOP_RAIL,m.ops.JoinFeatureOperation)
+    rail_wall=t+S.RAIL_EXTRA
+    top_inner=m.rounded_left_end_rect(rail_wall,rail_wall,L-rail_wall,
+                                      W-2*rail_wall,H,S.CORNER_RADIUS-rail_wall)
+    m.extrude(top_inner,-S.TOP_RAIL,m.ops.CutFeatureOperation)
+    # Continuous full-width, flush-ended seam beam; no mechanical attachment.
+    block(m,L-S.SEAM_BEAM_WIDTH,0,S.SEAM_BEAM_WIDTH,W,0,S.RIB_DEPTH)
+    fit_stage(m,"Perimeter rails and seam beam")
     # Four continuous swim lanes; three structural longitudinal dividers.
     divider_centers=interior_divider_centers()
     for index,y in enumerate(divider_centers,start=1):
@@ -152,36 +175,42 @@ def half(m,right=False):
             )
             if m.tracker.cancelled:
                 raise RuntimeError("SpiceTray run cancelled by user")
+        base_width=S.INTERIOR_DIVIDER_THICKNESS+2*S.DIVIDER_BASE_FILLET_RADIUS
+        block(m,a-0.05,y-base_width/2,L-a+0.05,base_width,S.RIB_DEPTH,
+              -S.RIB_DEPTH)
         block(
             m,
-            a,
+            a-0.05,
             y-S.INTERIOR_DIVIDER_THICKNESS/2,
-            L-a,
+            L-a+0.05,
             S.INTERIOR_DIVIDER_THICKNESS,
-            S.RIB_DEPTH,
-            S.INTERIOR_DIVIDER_HEIGHT,
+            S.RIB_DEPTH-0.05,
+            S.INTERIOR_DIVIDER_HEIGHT+0.05,
         )
         concave_fillet(m,y,S.DIVIDER_BASE_FILLET_RADIUS)
+        raised_divider_end(m,y,H)
 
     # Exterior-wall fillets face the adjacent lane.
+    for y in (t-0.05,W-t-S.DIVIDER_BASE_FILLET_RADIUS):
+        block(m,S.CORNER_RADIUS,y,L-S.CORNER_RADIUS,
+              S.DIVIDER_BASE_FILLET_RADIUS+0.05,0,S.RIB_DEPTH)
     concave_fillet(m,t,S.DIVIDER_BASE_FILLET_RADIUS,True)
     concave_fillet(m,W-t,S.DIVIDER_BASE_FILLET_RADIUS,True)
-    # Dovetails entirely inside the sidewall envelope; no inward bosses.
-    seam_joint(m,t/2,True,H)
-    seam_joint(m,W-t/2,False,H)
+    fit_stage(m,"Longitudinal divider beams and fillets")
     # One strap slot per side, staggered by rotation in the assembly.
     # Cut through the full rail thickness, above the lattice field.
-    rounded_opening(m,0,30,H-11,24,6,2.5,t+S.RAIL_EXTRA+0.3)
-    if S.ENABLE_LATTICE:
-        old=S.CORNER_MARGIN
-        try:
-            S.CORNER_MARGIN=16
-            lattice.cut_wall(m,'Y',0,L,t+S.RAIL_EXTRA,1,False)
-            lattice.cut_wall(m,'Y',W,L,t+S.RAIL_EXTRA,-1,False)
-            lattice.cut_wall(m,'X',0,W,a,1,False)
-        finally: S.CORNER_MARGIN=old
+    rounded_opening(m,0,S.STRAP_SLOT_CENTER_X,H-11,S.STRAP_SLOT_WIDTH,
+                    S.STRAP_SLOT_HEIGHT,S.STRAP_SLOT_RADIUS,t+S.RAIL_EXTRA+0.3)
     lattice.create_floor(m)
+    fit_stage(m,"Floor lattice and strap slot")
+    bodies = m.root.bRepBodies
+    if bodies.count != 1 or not bodies.item(0).isSolid:
+        raise RuntimeError(
+            f"Printable half must be one solid body; found {bodies.count} bodies. "
+            "Inspect disconnected features in Fusion."
+        )
     if m.tracker:
+        m.tracker.log.operation_complete("Final body assembly", "Verified one solid body", 0.0)
         m.tracker.stage("Final body assembly","Completing final body assembly")
 
 
@@ -190,6 +219,17 @@ def square_bottle(m,length):
     m.wall_polygon(sk,'X',0,[(-d,-d),(d,-d),(d,d),(-d,d)])
     n=adsk.core.Vector3D.create(0,0,1); n.transformBy(sk.transform)
     m.extrude(sk,length/n.x,m.ops.NewBodyFeatureOperation)
+
+
+def octagonal_bottle(m,length):
+    sk=m.wall_sketch('X',0)
+    radius=S.MOCK_DIAMETER/2
+    points=[(radius*math.cos(math.pi/8+i*math.pi/4),
+             radius*math.sin(math.pi/8+i*math.pi/4)) for i in range(8)]
+    m.wall_polygon(sk,'X',0,points)
+    normal=adsk.core.Vector3D.create(0,0,1)
+    normal.transformBy(sk.transform)
+    m.extrude(sk,length/normal.x,m.ops.NewBodyFeatureOperation)
 
 
 def assembled(m):
@@ -216,15 +256,17 @@ def assembled(m):
             lane_mixes=((133.350,114.300),(117.475,107.950),(104.775,82.550),(82.550,53.975))
             for i,lengths in enumerate(lane_mixes):
                 y=swim_lane_centers()[i]
-                x=3.0
+                x=S.HALF_END_WALL+S.RAIL_EXTRA+1.0
                 for bl in lengths:
-                    square=S.SQUARE_BOTTLES and i in (1,2)
-                    args=(x,y,f+S.MOCK_DIAMETER/2)
-                    key=(bl,square)
+                    shape=('square' if S.SQUARE_BOTTLES and i == 1 else
+                           'octagonal' if S.SQUARE_BOTTLES and i == 2 else 'round')
+                    args=(x,y,S.RIB_DEPTH+S.MOCK_DIAMETER/2)
+                    key=(bl,shape)
                     if key not in masters:
-                        o=new(group,('Square' if square else 'Round')+' bottle %.2f mm'%bl,*args)
+                        o=new(group,shape.title()+' bottle %.2f mm'%bl,*args)
                         masters[key]=o.component; m.root=o.component
-                        (square_bottle if square else bottle)(m,bl)
+                        {'square': square_bottle, 'octagonal': octagonal_bottle,
+                         'round': bottle}[shape](m,bl)
                     else: o=instance(group,masters[key],*args)
                     o.opacity=S.BOTTLE_OPACITY
                     x+=bl+5.0

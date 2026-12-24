@@ -1,6 +1,7 @@
 import math
 import adsk.core
 from .. import config as S
+from .floor_pattern import estimate_open_area, rib_polygons
 
 
 def centers(span,height,has_grip):
@@ -72,6 +73,30 @@ def create(m):
         cut_wall(m,*args)
 
 
+def cut_perimeter_lattice(m, axis, coordinate, span, direction):
+    """Cut full 45-degree openings while protecting rails and corner posts."""
+    diagonal = S.WALL_LATTICE_CLEAR_OPENING * math.sqrt(2)
+    spacing = (S.WALL_LATTICE_CLEAR_OPENING + S.WALL_LATTICE_RIB_WIDTH) * math.sqrt(2)
+    bottom = S.RIB_DEPTH
+    top = m.h - S.TOP_RAIL
+    if top - bottom < diagonal:
+        raise ValueError("Wall lattice opening does not fit between perimeter rails")
+    center_z = (bottom + top) / 2
+    margin = S.CORNER_POST_LENGTH + diagonal / 2
+    count = int((span - 2*margin) // spacing) + 1
+    if count < 1:
+        raise ValueError("Wall lattice has no room between protected corners")
+    start = (span - (count - 1)*spacing) / 2
+    sketch = m.wall_sketch(axis, coordinate)
+    for index in range(count):
+        u = start + index*spacing
+        half = diagonal / 2
+        m.wall_polygon(sketch, axis, coordinate,
+                       [(u-half, center_z), (u, center_z-half),
+                        (u+half, center_z), (u, center_z+half)])
+    m.wall_cut(sketch, axis, direction, S.LAYER_WALL + 0.2)
+
+
 def create_floor(m):
     """Create a 45-degree diamond lattice with no continuous floor skin."""
     if S.RIB_WIDTH <= 0 or S.RIB_DEPTH <= 0:
@@ -85,92 +110,32 @@ def create_floor(m):
             "Generating diamond lattice sketches",
         )
 
-    x0 = S.LAYER_WALL
-    x1 = S.HALF_LENGTH - S.LAYER_WALL
-    y0 = S.LAYER_WALL
-    y1 = S.LAYER_WIDTH - S.LAYER_WALL
+    x0 = S.LAYER_WALL - 0.05
+    x1 = S.HALF_LENGTH
+    y0 = S.LAYER_WALL - 0.05
+    y1 = S.LAYER_WIDTH - S.LAYER_WALL + 0.05
 
-    pitch_perpendicular = S.FLOOR_CLEAR_OPENING + S.RIB_WIDTH
-    line_delta = pitch_perpendicular*math.sqrt(2)
-    normal = (1/math.sqrt(2), 1/math.sqrt(2))
-
-    def add_family(sum_family):
-        c_min = y0-x1 if not sum_family else y0+y0
-        c_max = y1-x0 if not sum_family else y1+y1
-        c_values = []
-        c = c_min
-        while c <= c_max:
-            c_values.append(c)
-            c += line_delta
-        if not c_values or abs(c_values[0]-c_min)>1e-6:
-            c_values.insert(0,c_min)
-
-        rib_index = [0]
-        for c in c_values:
-            rib_index[0]+=1
-            if m.tracker:
-                m.tracker.item(
-                    rib_index[0],
-                    f"Generating diamond lattice — rib {rib_index[0]} of {len(c_values)*2}",
-                    "Diamond lattice sketch generation",
-                )
-                if m.tracker.cancelled:
-                    raise RuntimeError("SpiceTray run cancelled by user")
-            candidates=[]
-            if sum_family:
-                intersections=((x0,c-x0),(x1,c-x1),(c-y0,y0),(c-y1,y1))
-            else:
-                intersections=((x0,x0-c),(x1,x1-c),(c+y0,y0),(c+y1,y1))
-            for x,y in intersections:
-                if x0-1e-6 <= x <= x1+1e-6 and y0-1e-6 <= y <= y1+1e-6:
-                    candidates.append((x,y))
-            unique=[]
-            for point in candidates:
-                if not any(abs(point[0]-q[0])<1e-6 and abs(point[1]-q[1])<1e-6 for q in unique):
-                    unique.append(point)
-            if len(unique)<2:
-                continue
-            p0,p1=unique[0],unique[1]
-            dx=p1[0]-p0[0]; dy=p1[1]-p0[1]
-            length=math.sqrt(dx*dx+dy*dy)
-            nx=-dy/length*S.RIB_WIDTH/2
-            ny=dx/length*S.RIB_WIDTH/2
-            sk=m.root.sketches.add(m.root.xYConstructionPlane)
-            points=[
-                m.point(p0[0]+nx,p0[1]+ny),
-                m.point(p1[0]+nx,p1[1]+ny),
-                m.point(p1[0]-nx,p1[1]-ny),
-                m.point(p0[0]-nx,p0[1]-ny),
-            ]
-            m.polygon(sk,points)
-            m.extrude(sk,S.RIB_DEPTH,m.ops.JoinFeatureOperation)
-
-    add_family(False)
-    add_family(True)
+    ribs = list(rib_polygons(x0, x1, y0, y1, S.RIB_WIDTH, S.FLOOR_CLEAR_OPENING,
+                             (S.HALF_LENGTH/2, S.LAYER_WIDTH/2)))
+    for index, (_, _, points) in enumerate(ribs, 1):
+        if m.tracker:
+            m.tracker.item(index, f"Generating diamond lattice - rib {index} of {len(ribs)}",
+                           "Diamond lattice sketch generation")
+            if m.tracker.cancelled:
+                raise RuntimeError("SpiceTray run cancelled by user")
+        sk = m.root.sketches.add(m.root.xYConstructionPlane)
+        m.polygon(sk, [m.point(x, y) for x, y in points])
+        m.extrude(sk, S.RIB_DEPTH, m.ops.JoinFeatureOperation)
 
 
 def floor_open_area_metrics():
-    x_span = S.HALF_LENGTH - 2*S.LAYER_WALL
-    y_span = S.LAYER_WIDTH - 2*S.LAYER_WALL
-    field_area = x_span*y_span
-    pitch = S.FLOOR_CLEAR_OPENING + S.RIB_WIDTH
-    line_delta = pitch*math.sqrt(2)
-    sample = 1.0
-    open_area = 0.0
-    y = S.LAYER_WALL + sample/2
-    while y < S.LAYER_WIDTH-S.LAYER_WALL:
-        x = S.LAYER_WALL + sample/2
-        while x < S.HALF_LENGTH-S.LAYER_WALL:
-            diff_nearest = abs((x-y)/line_delta-round((x-y)/line_delta))*line_delta/math.sqrt(2)
-            sum_nearest = abs((x+y)/line_delta-round((x+y)/line_delta))*line_delta/math.sqrt(2)
-            if diff_nearest > S.RIB_WIDTH/2 and sum_nearest > S.RIB_WIDTH/2:
-                open_area += sample*sample
-            x += sample
-        y += sample
-    return {
-        'field_area_mm2': field_area,
-        'open_area_mm2': open_area,
-        'open_percentage': 100*open_area/field_area if field_area else 0,
-        'rib_pitch_perpendicular_mm': pitch,
-        'rib_delta_mm': line_delta,
-    }
+    centers = [S.LAYER_WALL + i*S.SWIM_LANE_CLEAR_WIDTH +
+               (i-0.5)*S.INTERIOR_DIVIDER_THICKNESS
+               for i in range(1, S.SWIM_LANE_COUNT)]
+    return estimate_open_area(
+        S.HALF_LENGTH, S.LAYER_WIDTH, S.CORNER_RADIUS, S.LAYER_WALL,
+        S.SEAM_BEAM_WIDTH, centers,
+        S.INTERIOR_DIVIDER_THICKNESS+2*S.DIVIDER_BASE_FILLET_RADIUS,
+        S.DIVIDER_BASE_FILLET_RADIUS+0.05,
+        S.RIB_WIDTH, S.FLOOR_CLEAR_OPENING,
+    )

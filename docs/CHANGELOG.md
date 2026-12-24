@@ -63,3 +63,18 @@
 ### Diagnostic follow-up
 - Fixed the Fusion `ProgressDialog.show()` call to pass the required
   `(title, message, minimumValue, maximumValue)` arguments.
+
+## V13.4 — geometry review candidate
+- Preserved V13.3.1 history; the user reports its Fusion run completed reasonably quickly.
+- Set exterior corner radius to 10 mm and added continuous rounded upper rail and protected
+  wall-lattice end zones.
+- Added continuous divider-base beams, raised end transitions and flush 6 mm seam beams.
+- Removed the dovetail construction and its unused active configuration.
+- Centered both floor diamond families on the half-footprint and retained partial boundary
+  ribs; added deterministic coverage, symmetry and seam-alignment tests.
+- Added centered side/end diamond openings, viewport fitting at major stages, and an
+  octagonal bottle visualization.
+- Calculated 51.236% floor openness and 0.45625 mm per-side square-envelope fillet margin;
+  clarified that the active model height is 46 mm, not the previously reported 48 mm.
+- Seven pure-Python tests, compileall and Pylance syntax checks passed. Fusion geometry,
+  connectivity and physical fit remain unvalidated.
