@@ -78,3 +78,14 @@
   clarified that the active model height is 46 mm, not the previously reported 48 mm.
 - Seven pure-Python tests, compileall and Pylance syntax checks passed. Fusion geometry,
   connectivity and physical fit remain unvalidated.
+
+## V13.5 — geometry review candidate
+- Preserved V13.4 code as Git commit `b6830c4`; the user reports successful Fusion generation
+  and visual review of that baseline.
+- Added full-depth U-shaped perimeter reinforcement and a Fusion R5 fillet around the end
+  and both corners; added mirrored strap slots and deterministic protected circular openings
+  in both sidewalls, four separate end-wall zones and all three dividers.
+- The later circular-perforation steering supersedes the proposed triangular, uniform circular
+  and elongated patterns. Updated the cumulative design specification and agent authority.
+- Ten pure-Python tests, compileall and Pylance syntax checks passed. V13.5 Fusion geometry,
+  fillet creation, connectivity, clearance and physical fit remain unverified.

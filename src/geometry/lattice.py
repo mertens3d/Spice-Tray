@@ -2,6 +2,7 @@ import math
 import adsk.core
 from .. import config as S
 from .floor_pattern import estimate_open_area, rib_polygons
+from .wall_pattern import side_circles, end_circles
 
 
 def centers(span,height,has_grip):
@@ -74,26 +75,12 @@ def create(m):
 
 
 def cut_perimeter_lattice(m, axis, coordinate, span, direction):
-    """Cut full 45-degree openings while protecting rails and corner posts."""
-    diagonal = S.WALL_LATTICE_CLEAR_OPENING * math.sqrt(2)
-    spacing = (S.WALL_LATTICE_CLEAR_OPENING + S.WALL_LATTICE_RIB_WIDTH) * math.sqrt(2)
-    bottom = S.RIB_DEPTH
-    top = m.h - S.TOP_RAIL
-    if top - bottom < diagonal:
-        raise ValueError("Wall lattice opening does not fit between perimeter rails")
-    center_z = (bottom + top) / 2
-    margin = S.CORNER_POST_LENGTH + diagonal / 2
-    count = int((span - 2*margin) // spacing) + 1
-    if count < 1:
-        raise ValueError("Wall lattice has no room between protected corners")
-    start = (span - (count - 1)*spacing) / 2
+    """Cut deterministic circles in the protected side or end field."""
     sketch = m.wall_sketch(axis, coordinate)
-    for index in range(count):
-        u = start + index*spacing
-        half = diagonal / 2
-        m.wall_polygon(sketch, axis, coordinate,
-                       [(u-half, center_z), (u, center_z-half),
-                        (u+half, center_z), (u, center_z+half)])
+    for u,z,radius in (side_circles() if axis == 'Y' else end_circles()):
+        xyz = (u,coordinate,z) if axis == 'Y' else (coordinate,u,z)
+        point = sketch.modelToSketchSpace(adsk.core.Point3D.create(*(n/10 for n in xyz)))
+        sketch.sketchCurves.sketchCircles.addByCenterRadius(point,radius/10)
     m.wall_cut(sketch, axis, direction, S.LAYER_WALL + 0.2)
 
 
@@ -138,4 +125,5 @@ def floor_open_area_metrics():
         S.INTERIOR_DIVIDER_THICKNESS+2*S.DIVIDER_BASE_FILLET_RADIUS,
         S.DIVIDER_BASE_FILLET_RADIUS+0.05,
         S.RIB_WIDTH, S.FLOOR_CLEAR_OPENING,
+        end_base_width=S.PERIMETER_BASE_EXTENSION,
     )

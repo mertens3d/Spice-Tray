@@ -1,9 +1,11 @@
 """V12: fit-test half, recessed sidewall joints and sidewall webbing slot."""
 import math
+import time
 import adsk.core
 from .. import config as S
 from ..geometry import lattice
 from ..geometry.dividers import transition_arc_points
+from ..geometry.wall_pattern import divider_circles
 
 
 def transform(x=0,y=0,z=0,angle=0):
@@ -27,7 +29,7 @@ def block(m,x,y,w,d,z,h,op=None,radius=0):
     return m.extrude(m.rect(x,y,w,d,z,radius),h,op if op is not None else m.ops.JoinFeatureOperation)
 
 
-def rounded_opening(m,y,x,z,w,h,r,depth):
+def rounded_opening(m,y,x,z,w,h,r,depth,direction=1):
     s=m.wall_sketch('Y',y)
     def p(a,b):
         return s.modelToSketchSpace(adsk.core.Point3D.create(a/10,y/10,b/10))
@@ -38,7 +40,7 @@ def rounded_opening(m,y,x,z,w,h,r,depth):
     k=r/math.sqrt(2)
     for a,b,c in [((x1-r,z0),(x1-r+k,z0+r-k),(x1,z0+r)),((x1,z1-r),(x1-r+k,z1-r+k),(x1-r,z1)),((x0+r,z1),(x0+r-k,z1-r+k),(x0,z1-r)),((x0,z0+r),(x0+r-k,z0+r-k),(x0+r,z0))]:
         arcs.addByThreePoints(p(*a),p(*b),p(*c))
-    m.wall_cut(s,'Y',1,depth)
+    m.wall_cut(s,'Y',direction,depth)
 
 
 def bottle(m,length):
@@ -136,6 +138,60 @@ def concave_fillet(m,y,radius,at_exterior=False):
     m.extrude(s,(S.HALF_LENGTH-start_x)/n.x,m.ops.JoinFeatureOperation)
 
 
+def perimeter_base(m):
+    """Make the U base and fillet its inner wall, including the rounded corners."""
+    length, width, wall = S.HALF_LENGTH, S.LAYER_WIDTH, S.LAYER_WALL
+    inset = wall + S.PERIMETER_BASE_EXTENSION
+    outer = m.rounded_left_end_rect(0,0,length,width,0,S.CORNER_RADIUS)
+    m.extrude(outer,S.RIB_DEPTH,m.ops.JoinFeatureOperation)
+    inner = m.rounded_left_end_rect(inset,inset,length-inset+0.1,
+                                    width-2*inset,S.RIB_DEPTH,S.CORNER_RADIUS-inset)
+    m.extrude(inner,-S.RIB_DEPTH,m.ops.CutFeatureOperation)
+    edges = adsk.core.ObjectCollection.create()
+    corner = S.CORNER_RADIUS
+    tolerance = 0.001
+    for edge in m.root.bRepBodies.item(0).edges:
+        box = edge.boundingBox
+        if abs(box.minPoint.z*10-S.RIB_DEPTH)>tolerance or abs(box.maxPoint.z*10-S.RIB_DEPTH)>tolerance:
+            continue
+        point = edge.pointOnEdge
+        x, y = point.x*10, point.y*10
+        straight = ((abs(x-wall)<tolerance and corner-tolerance <= y <= width-corner+tolerance) or
+                    (x >= corner-tolerance and
+                     (abs(y-wall)<tolerance or abs(y-(width-wall))<tolerance)))
+        curved = any(abs(math.hypot(x-corner,y-cy)-(corner-wall))<tolerance
+                     and x <= corner+tolerance
+                     for cy in (corner,width-corner))
+        if straight or curved:
+            edges.add(edge)
+    if edges.count < 5:
+        raise RuntimeError(f"Expected continuous perimeter base edges; found {edges.count}")
+    if m.tracker:
+        m.tracker.stage("Curved base fillets","Filleting continuous perimeter base")
+        m.tracker.log.operation_start("Curved base fillets","Fillet perimeter including both corners")
+        adsk.doEvents()
+    started = time.monotonic()
+    features = m.root.features.filletFeatures
+    feature_input = features.createInput()
+    feature_input.edgeSetInputs.addConstantRadiusEdgeSet(
+        edges, m.val(S.DIVIDER_BASE_FILLET_RADIUS), True)
+    if not features.add(feature_input):
+        raise RuntimeError("Fusion could not create the continuous R5 perimeter fillet")
+    if m.tracker:
+        m.tracker.log.operation_complete("Curved base fillets","Fillet perimeter including both corners",
+                                         time.monotonic()-started)
+        adsk.doEvents()
+
+
+def cut_divider_openings(m, center_y):
+    y = center_y-S.INTERIOR_DIVIDER_THICKNESS/2
+    sketch = m.wall_sketch('Y',y)
+    for x,z,radius in divider_circles():
+        point = sketch.modelToSketchSpace(adsk.core.Point3D.create(x/10,y/10,z/10))
+        sketch.sketchCurves.sketchCircles.addByCenterRadius(point,radius/10)
+    m.wall_cut(sketch,'Y',1,S.INTERIOR_DIVIDER_THICKNESS)
+
+
 def half(m,right=False):
     L=S.HALF_LENGTH; W=S.LAYER_WIDTH; t=S.LAYER_WALL; f=S.FLOOR; H=f+S.DEPTH; a=S.HALF_END_WALL
     m.ol,m.ow,m.h=L,W,H
@@ -144,9 +200,10 @@ def half(m,right=False):
         m.tracker.log.operation_start("Exterior walls and perimeter rails","Round exterior vertical corners")
     exterior=m.rounded_left_end_rect(0,0,L,W,0,S.CORNER_RADIUS)
     body=m.extrude(exterior,H,m.ops.NewBodyFeatureOperation).bodies.item(0)
-    body.name='Spice Tray V13.4 half'
+    body.name='Spice Tray V13.5 half'
     cavity=m.rounded_left_end_rect(a,t,L-a,W-2*t,H,S.CORNER_RADIUS-t)
     m.extrude(cavity,-H,m.ops.CutFeatureOperation)
+    perimeter_base(m)
     fit_stage(m,"Exterior walls")
     # Openings are cut before the protected beams and rails are joined.
     if S.ENABLE_LATTICE:
@@ -189,18 +246,12 @@ def half(m,right=False):
         )
         concave_fillet(m,y,S.DIVIDER_BASE_FILLET_RADIUS)
         raised_divider_end(m,y,H)
+        cut_divider_openings(m,y)
 
-    # Exterior-wall fillets face the adjacent lane.
-    for y in (t-0.05,W-t-S.DIVIDER_BASE_FILLET_RADIUS):
-        block(m,S.CORNER_RADIUS,y,L-S.CORNER_RADIUS,
-              S.DIVIDER_BASE_FILLET_RADIUS+0.05,0,S.RIB_DEPTH)
-    concave_fillet(m,t,S.DIVIDER_BASE_FILLET_RADIUS,True)
-    concave_fillet(m,W-t,S.DIVIDER_BASE_FILLET_RADIUS,True)
     fit_stage(m,"Longitudinal divider beams and fillets")
-    # One strap slot per side, staggered by rotation in the assembly.
-    # Cut through the full rail thickness, above the lattice field.
-    rounded_opening(m,0,S.STRAP_SLOT_CENTER_X,H-11,S.STRAP_SLOT_WIDTH,
-                    S.STRAP_SLOT_HEIGHT,S.STRAP_SLOT_RADIUS,t+S.RAIL_EXTRA+0.3)
+    for y,direction in ((0,1),(W,-1)):
+        rounded_opening(m,y,S.STRAP_SLOT_CENTER_X,H-11,S.STRAP_SLOT_WIDTH,
+                        S.STRAP_SLOT_HEIGHT,S.STRAP_SLOT_RADIUS,t+S.RAIL_EXTRA+0.3,direction)
     lattice.create_floor(m)
     fit_stage(m,"Floor lattice and strap slot")
     bodies = m.root.bRepBodies

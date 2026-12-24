@@ -126,6 +126,17 @@ STRAP_SLOT_WIDTH = 24.0
 STRAP_SLOT_HEIGHT = 6.0
 STRAP_SLOT_RADIUS = 2.5
 
+# V13.5 protected perimeter and deterministic circular perforations.
+PERIMETER_BASE_EXTENSION = DIVIDER_BASE_FILLET_RADIUS + 0.05
+WALL_OPENING_LIGAMENT = 3.0
+DIVIDER_TOP_RAIL_HEIGHT = 3.0
+SIDE_CIRCLES = ((-61,21,4.5), (-44,24,6), (-27,22,5), (-9,23.25,7),
+                (9,23.25,7), (27,22,5), (44,24,6), (61,21,4.5))
+END_CIRCLE_OFFSETS = (-10.0,10.0)
+END_CIRCLE_RADII = ((4.5,6.0), (5.0,7.0), (7.0,5.0), (6.0,4.5))
+DIVIDER_CIRCLES = ((-52.5,19.5,4), (-37.5,20,4.5), (-22.5,20.5,4), (-7.5,20,4.5),
+                   (7.5,20,4.5), (22.5,20.5,4), (37.5,20,4.5), (52.5,19.5,4))
+
 BOTTLE_INVENTORY_MM = {
     53.975: 7,
     57.150: 5,

@@ -12,6 +12,10 @@ spice-bottle tray/layer. Do not modify `scripts/WoodSpiceTray` or `scripts/Spice
 Do not silently change an approved mechanical requirement. Surface conflicts and unresolved
 design decisions in `docs/HANDOFF.md`.
 
+`docs/DESIGN_STATE.md` is the authoritative cumulative mechanical specification. Preserve
+unchanged requirements and record all current geometry, rationale and acceptance criteria there.
+Handoffs summarize changes and validation; they must not contain unique design requirements.
+
 ## Architecture
 - `SpiceTray.py` is the preserved Fusion entry point and module loader.
 - `SpiceTray.manifest` is the preserved add-in manifest.
@@ -52,13 +56,13 @@ design decisions in `docs/HANDOFF.md`.
 - Derived dimensions must be formulas based on approved settings.
 
 ## Mechanical constraints
-- Default V13.4 output is one half of one tray layer.
-- V13.4 uses four continuous longitudinal swim lanes without transverse dividers.
+- Default output is one half of one tray layer.
+- Four continuous longitudinal swim lanes have no transverse dividers.
 - Floor lattice is centered on both half-footprint centerlines before clipping; preserve partial ribs.
 - Two halves must be identical and interchangeable by 180-degree rotation.
 - The lattice floor must retain a flat printing surface and support-free openings.
 - Bottle visualization is optional and must not change solid geometry.
-- V13.4 has no dovetails; historical code remains recoverable through Git.
+- The current design has no dovetails; historical code remains recoverable through Git.
 - Do not alter stacking geometry until vertical space and connection decisions are approved.
 
 ## Validation

@@ -61,7 +61,7 @@ def rib_polygons(x0, x1, y0, y1, width, opening, center=None):
 
 def estimate_open_area(length, width, corner_radius, wall, seam_width,
                        divider_centers, divider_base_width, side_base_width,
-                       rib_width, opening, sample_step=0.25):
+                       rib_width, opening, sample_step=0.25, end_base_width=0):
     """Estimate underside through-openings including protected solid regions."""
     if sample_step <= 0:
         raise ValueError("sample_step must be positive")
@@ -86,7 +86,11 @@ def estimate_open_area(length, width, corner_radius, wall, seam_width,
             if cavity and in_corner:
                 cavity = ((x-corner_radius)**2 + (y-center_y)**2 <=
                           (corner_radius-wall)**2)
-            protected = (not cavity or x >= length-seam_width or
+            inset = wall+end_base_width
+            inner_radius = corner_radius-inset
+            corner_base = (end_base_width > 0 and in_corner and inner_radius >= 0 and
+                           (x-corner_radius)**2 + (y-center_y)**2 > inner_radius**2)
+            protected = (not cavity or x >= length-seam_width or x <= inset or corner_base or
                          (x >= corner_radius and
                           (y <= wall+side_base_width or y >= width-wall-side_base_width)) or
                          any(abs(y-c) <= divider_base_width/2 for c in divider_centers))
