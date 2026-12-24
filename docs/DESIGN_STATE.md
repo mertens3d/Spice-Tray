@@ -1,8 +1,8 @@
-# SpiceTray V13.3 Design State
+# SpiceTray V13.3.1 Design State
 
 ## Status
 - Baseline: V12 committed as Git root `dbb8936`.
-- Implementation: V13.3 continuous swim lanes implemented; no Fusion runtime validation claimed.
+- Implementation: V13.3.1 workflow and diagnostics implemented; no mechanical geometry changed.
 - Default: `PART='half'`, yielding one printable half of one tray layer.
 
 ## Approved unambiguous requirements

@@ -49,3 +49,13 @@
 - Calculated vertical bottle clearance as 43.5417 mm.
 - Calculated diamond field open area as 71.2419 percent.
 - No Fusion runtime or physical-print validation performed.
+
+## V13.3.1 - 2026-12-23
+- Preserved V13.3 with Git tag `V13.3`.
+- Added reusable Fusion draft-document identification and per-document cleanup prompts.
+- Added native Fusion progress dialog reporting and elapsed time.
+- Added cancellation checks between construction operations.
+- Added persistent `logs/SpiceTray.log` diagnostics and previous-run preservation.
+- Added progress stages for lattice, dividers, fillets, dovetails and final assembly.
+- Added operation timing and traceback logging around model construction.
+- No mechanical dimensions or V13.3 geometry changed.

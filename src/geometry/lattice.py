@@ -79,6 +79,12 @@ def create_floor(m):
     if not 15 <= S.FLOOR_CLEAR_OPENING <= 20:
         raise ValueError('FLOOR_CLEAR_OPENING must be between 15 and 20 mm')
 
+    if m.tracker:
+        m.tracker.stage(
+            "Diamond lattice sketch generation",
+            "Generating diamond lattice sketches",
+        )
+
     x0 = S.LAYER_WALL
     x1 = S.HALF_LENGTH - S.LAYER_WALL
     y0 = S.LAYER_WALL
@@ -99,7 +105,17 @@ def create_floor(m):
         if not c_values or abs(c_values[0]-c_min)>1e-6:
             c_values.insert(0,c_min)
 
+        rib_index = [0]
         for c in c_values:
+            rib_index[0]+=1
+            if m.tracker:
+                m.tracker.item(
+                    rib_index[0],
+                    f"Generating diamond lattice — rib {rib_index[0]} of {len(c_values)*2}",
+                    "Diamond lattice sketch generation",
+                )
+                if m.tracker.cancelled:
+                    raise RuntimeError("SpiceTray run cancelled by user")
             candidates=[]
             if sum_family:
                 intersections=((x0,c-x0),(x1,c-x1),(c-y0,y0),(c-y1,y1))

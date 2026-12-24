@@ -4,9 +4,23 @@ import math
 from . import config as S
 
 class Model:
-    def __init__(self):
+    def __init__(self, tracker=None, draft_run_id=None):
         self.app = adsk.core.Application.get()
+        self.tracker = tracker
         self.app.documents.add(adsk.core.DocumentTypes.FusionDesignDocumentType)
+        self.document = self.app.activeDocument
+        if draft_run_id:
+            try:
+                from ..utils.drafts import mark_as_draft
+                mark_as_draft(self.document, draft_run_id)
+            except Exception:
+                pass
+        if tracker:
+            tracker.log.operation_complete(
+                "Initialization",
+                "Create and mark fresh Fusion document",
+                0.0,
+            )
         self.root = adsk.fusion.Design.cast(self.app.activeProduct).rootComponent
         self.ops = adsk.fusion.FeatureOperations
         self.ol = S.LENGTH + 2*S.END_WALL
@@ -69,6 +83,14 @@ class Model:
         return s
 
     def extrude(self,s,distance,operation):
+        import time
+        if self.tracker:
+            self.tracker.log.operation_start(
+                "Boolean operations",
+                f"Evaluate sketch profiles and extrude {distance:.3f} mm",
+            )
+            adsk.doEvents()
+            started=time.monotonic()
         if s.profiles.count==0: raise RuntimeError('Sketch has no closed profile')
         profiles=adsk.core.ObjectCollection.create()
         for i in range(s.profiles.count): profiles.add(s.profiles.item(i))
@@ -77,6 +99,13 @@ class Model:
         ei.setDistanceExtent(False,self.val(distance))
         f=ex.add(ei)
         s.isVisible=False
+        if self.tracker:
+            self.tracker.log.operation_complete(
+                "Boolean operations",
+                f"Extrude {distance:.3f} mm",
+                time.monotonic()-started,
+            )
+            adsk.doEvents()
         return f
 
     def loft(self,sections,operation):

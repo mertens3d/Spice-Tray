@@ -90,6 +90,8 @@ def rail(m,y,sign):
 
 def seam_joint(m,y,male,height):
     L=S.HALF_LENGTH; g=S.JOINT_CLEARANCE if not male else 0
+    if getattr(m,"tracker",None):
+        m.tracker.stage("Dovetails","Generating temporary dovetail joint")
     # Male and female are paired by 180 degree rotation of the same half.
     if male:
         pts=[(L-.4,y-2),(L+5,y-3.5),(L+5,y+3.5),(L-.4,y+2)]
@@ -102,6 +104,8 @@ def seam_joint(m,y,male,height):
 
 def concave_fillet(m,y,radius,at_exterior=False):
     """Extrude 5 mm quarter-radius transitions along one half length."""
+    if m.tracker:
+        m.tracker.stage("Curved base fillets","Generating curved base fillet")
     s=m.wall_sketch('X',0)
     z0=S.RIB_DEPTH
     z1=z0+radius
@@ -130,13 +134,24 @@ def concave_fillet(m,y,radius,at_exterior=False):
 def half(m,right=False):
     L=S.HALF_LENGTH; W=S.LAYER_WIDTH; t=S.LAYER_WALL; f=S.FLOOR; H=f+S.DEPTH; a=S.HALF_END_WALL
     m.ol,m.ow,m.h=L,W,H
+    if m.tracker:
+        m.tracker.stage("Exterior walls and perimeter rails","Generating exterior walls and perimeter rails")
+        m.tracker.log.operation_start("Exterior walls and perimeter rails","Round exterior vertical corners")
     exterior=m.rounded_left_end_rect(0,0,L,W,0,S.CORNER_RADIUS)
     body=m.extrude(exterior,H,m.ops.NewBodyFeatureOperation).bodies.item(0)
     body.name='Spice Tray V13.3 half'
     block(m,a,t,L-a,W-2*t,H,-H,m.ops.CutFeatureOperation,0)
     rail(m,t,1); rail(m,W-t,-1)
     # Four continuous swim lanes; three structural longitudinal dividers.
-    for y in interior_divider_centers():
+    divider_centers=interior_divider_centers()
+    for index,y in enumerate(divider_centers,start=1):
+        if m.tracker:
+            m.tracker.stage(
+                "Longitudinal dividers",
+                f"Generating longitudinal divider {index} of {len(divider_centers)}",
+            )
+            if m.tracker.cancelled:
+                raise RuntimeError("SpiceTray run cancelled by user")
         block(
             m,
             a,
@@ -166,6 +181,8 @@ def half(m,right=False):
             lattice.cut_wall(m,'X',0,W,a,1,False)
         finally: S.CORNER_MARGIN=old
     lattice.create_floor(m)
+    if m.tracker:
+        m.tracker.stage("Final body assembly","Completing final body assembly")
 
 
 def square_bottle(m,length):
@@ -192,6 +209,8 @@ def assembled(m):
                 instance(parent,o.component,0,0,z,0)
                 instance(parent,o.component,2*L,W,z,math.pi)
         if S.SHOW_BOTTLES:
+            if getattr(m,"tracker",None):
+                m.tracker.stage("Optional bottle visualization","Generating optional ghost bottle models")
             group=new(parent,'Mock bottles - toggle visibility here').component
             masters={}
             lane_mixes=((133.350,114.300),(117.475,107.950),(104.775,82.550),(82.550,53.975))

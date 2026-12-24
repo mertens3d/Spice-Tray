@@ -69,6 +69,15 @@ design decisions in `docs/HANDOFF.md`.
   and the rotated-half seam.
 - Physical validation is required for fit, print time, rigidity, floor deflection, and bottle clearances.
 
+## Diagnostics and draft management
+- Persistent run log: `logs/SpiceTray.log`.
+- The latest log is copied to `logs/SpiceTray.previous.log` before a new run.
+- New generated documents are marked with a Fusion `SpiceTray/GeneratedDraft=true` attribute.
+- Unsaved marked drafts are offered for closure one at a time.
+- Saved designs are never cleanup candidates.
+- Fusion blocking API calls cannot be interrupted or force-cancelled.
+- Progress cancellation is checked between construction operations.
+
 ## Communication with ChatGPT
 - Update `docs/DESIGN_STATE.md` and `docs/HANDOFF.md` after each implementation cycle.
 - In the handoff, distinguish measured, calculated, proposed, and validated values.
