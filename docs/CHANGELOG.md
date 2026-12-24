@@ -59,3 +59,7 @@
 - Added progress stages for lattice, dividers, fillets, dovetails and final assembly.
 - Added operation timing and traceback logging around model construction.
 - No mechanical dimensions or V13.3 geometry changed.
+
+### Diagnostic follow-up
+- Fixed the Fusion `ProgressDialog.show()` call to pass the required
+  `(title, message, minimumValue, maximumValue)` arguments.

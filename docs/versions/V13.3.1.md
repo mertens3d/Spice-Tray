@@ -127,6 +127,8 @@ record start and completion around sketch evaluation, extrusion and timeline upd
 ## 8. Static validation
 Completed:
 - Python compileall passed.
+- Corrected `ProgressDialog.show()` to match the Fusion signature
+  `(title, message, minimumValue, maximumValue)`.
 - No mechanical parameter changes detected.
 - V13.3 lane width remains 52.1875 mm.
 - V13.3 lane length remains 334.65 mm.
