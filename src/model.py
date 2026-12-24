@@ -1,7 +1,7 @@
 import adsk.core
 import adsk.fusion
 import math
-from . import settings as S
+from . import config as S
 
 class Model:
     def __init__(self):
@@ -48,6 +48,24 @@ class Model:
                 lines.addByTwoPoints(p(*a),p(*b))
             for cx,cy,sx,sy in [(x+w-r,y+r,x+w-r,y),(x+w-r,y+h-r,x+w,y+h-r),(x+r,y+h-r,x+r,y+h),(x+r,y+r,x,y+r)]:
                 arcs.addByCenterStartSweep(p(cx,cy),p(sx,sy),math.pi/2)
+        return s
+
+    def rounded_left_end_rect(self,x,y,w,h,z,r=0):
+        """Rectangle with rounding only on the X=0 exterior end, leaving the seam square."""
+        s=self.root.sketches.add(self.plane(self.root.xYConstructionPlane,z))
+        p=self.point
+        r=min(r,w/2-0.01,h/2-0.01)
+        if r<=0.01:
+            self.polygon(s,[p(x,y),p(x+w,y),p(x+w,y+h),p(x,y+h)])
+            return s
+        lines=s.sketchCurves.sketchLines
+        arcs=s.sketchCurves.sketchArcs
+        lines.addByTwoPoints(p(x+r,y),p(x+w,y))
+        lines.addByTwoPoints(p(x+w,y),p(x+w,y+h))
+        lines.addByTwoPoints(p(x+w,y+h),p(x+r,y+h))
+        lines.addByTwoPoints(p(x,y+h-r),p(x,y+r))
+        arcs.addByCenterStartSweep(p(x+r,y+r),p(x,y+r),math.pi/2)
+        arcs.addByCenterStartSweep(p(x+r,y+h-r),p(x+r,y+h),math.pi/2)
         return s
 
     def extrude(self,s,distance,operation):

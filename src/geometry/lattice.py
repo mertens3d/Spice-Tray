@@ -1,6 +1,6 @@
 import math
 import adsk.core
-from . import settings as S
+from .. import config as S
 
 
 def centers(span,height,has_grip):
@@ -73,24 +73,25 @@ def create(m):
 
 
 def create_floor(m):
-    """Create a support-free, open lattice in the tray floor."""
+    """Create a support-free lattice with no continuous floor skin."""
     if S.RIB_WIDTH <= 0 or S.RIB_DEPTH <= 0:
         raise ValueError('RIB_WIDTH and RIB_DEPTH must be positive')
     if not 15 <= S.FLOOR_CLEAR_OPENING <= 20:
         raise ValueError('FLOOR_CLEAR_OPENING must be between 15 and 20 mm')
 
-    x0 = S.HALF_END_WALL + S.FLOOR_OPENING_MARGIN
-    x1 = S.HALF_LENGTH - S.FLOOR_OPENING_MARGIN
-    y0 = S.LAYER_WALL + S.FLOOR_OPENING_MARGIN
-    y1 = S.LAYER_WIDTH - S.LAYER_WALL - S.FLOOR_OPENING_MARGIN
+    x0 = S.LAYER_WALL
+    x1 = S.HALF_LENGTH - S.LAYER_WALL
+    y0 = S.LAYER_WALL
+    y1 = S.LAYER_WIDTH - S.LAYER_WALL
     opening = S.FLOOR_CLEAR_OPENING
     pitch = opening + S.RIB_WIDTH
 
-    # Longitudinal and transverse ribs leave 16.5 mm nominal clear openings.
+    # Ribs run from the flat z=0 printing surface to z=5 mm.
+    # They do not overlap a continuous floor skin.
     x = x0
     while x <= x1:
         m.extrude(
-            m.rect(x, y0, S.RIB_WIDTH, y1-y0, S.FLOOR),
+            m.rect(x, y0, S.RIB_WIDTH, y1-y0, 0),
             S.RIB_DEPTH,
             m.ops.JoinFeatureOperation,
         )
@@ -98,21 +99,25 @@ def create_floor(m):
     y = y0
     while y <= y1:
         m.extrude(
-            m.rect(x0, y, x1-x0, S.RIB_WIDTH, S.FLOOR),
+            m.rect(x0, y, x1-x0, S.RIB_WIDTH, 0),
             S.RIB_DEPTH,
             m.ops.JoinFeatureOperation,
         )
         y += pitch
 
-    # Remove the nominal 2 mm base floor inside each clear opening.
-    y = y0 + S.RIB_WIDTH
-    while y + opening <= y1:
-        x = x0 + S.RIB_WIDTH
-        while x + opening <= x1:
-            m.extrude(
-                m.rect(x, y, opening, opening, S.FLOOR),
-                -(S.FLOOR + 0.2),
-                m.ops.CutFeatureOperation,
-            )
-            x += pitch
-        y += pitch
+
+def floor_open_area_metrics():
+    x_span = S.HALF_LENGTH - 2*S.LAYER_WALL
+    y_span = S.LAYER_WIDTH - 2*S.LAYER_WALL
+    pitch = S.FLOOR_CLEAR_OPENING + S.RIB_WIDTH
+    nx = max(0, int(math.floor((x_span-S.RIB_WIDTH)/pitch)))
+    ny = max(0, int(math.floor((y_span-S.RIB_WIDTH)/pitch)))
+    field_area = x_span*y_span
+    open_area = nx*ny*S.FLOOR_CLEAR_OPENING*S.FLOOR_CLEAR_OPENING
+    return {
+        'field_area_mm2': field_area,
+        'open_area_mm2': open_area,
+        'open_percentage': 100*open_area/field_area if field_area else 0,
+        'openings_x': nx,
+        'openings_y': ny,
+    }

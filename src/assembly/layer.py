@@ -1,8 +1,8 @@
 """V12: fit-test half, recessed sidewall joints and sidewall webbing slot."""
 import math
 import adsk.core
-from . import settings as S
-from . import lattice
+from .. import config as S
+from ..geometry import lattice
 
 
 def transform(x=0,y=0,z=0,angle=0):
@@ -91,22 +91,26 @@ def seam_joint(m,y,male,height):
 def half(m,right=False):
     L=S.HALF_LENGTH; W=S.LAYER_WIDTH; t=S.LAYER_WALL; f=S.FLOOR; H=f+S.DEPTH; a=S.HALF_END_WALL
     m.ol,m.ow,m.h=L,W,H
-    block(m,0,0,L,W,0,H,m.ops.NewBodyFeatureOperation,S.CORNER_RADIUS)
-    block(m,a,t,L-a,W-2*t,H,-S.DEPTH,m.ops.CutFeatureOperation,S.CORNER_RADIUS)
+    exterior=m.rounded_left_end_rect(0,0,L,W,0,S.CORNER_RADIUS)
+    body=m.extrude(exterior,H,m.ops.NewBodyFeatureOperation).bodies.item(0)
+    body.name='Spice Tray V13.1 half'
+    block(m,a,t,L-a,W-2*t,H,-H,m.ops.CutFeatureOperation,0)
     rail(m,t,1); rail(m,W-t,-1)
     c=bay_centers()
     for i,y in enumerate(((c[0]+c[1])/2,W/2,(c[2]+c[3])/2)):
         width=S.SPINE_WIDTH if i==1 else S.BOTTLE_DIVIDER
         block(m,a,y-width/2,L-a,width,f,S.DIVIDER_HEIGHT)
-    # Symmetric row divider: equal 115 mm outer sections around the middle.
-    boundary=S.OUTER_ROW_CLEAR_LENGTH
+    # Longitudinal divider position is derived from 115 mm actual outer clearance,
+    # including the end/ridge/divider/gusset allowances.
+    boundary=S.OUTER_ROW_SECTION_SPAN
     block(m,boundary-S.DIVIDER_THICKNESS/2,t,S.DIVIDER_THICKNESS,W-2*t,f,S.DIVIDER_HEIGHT)
     # Inward-facing ridge reinforces the upper edge of each end wall.
     ridge_z=f+S.DEPTH-S.END_WALL_RIDGE_HEIGHT
     block(m,a,t,S.END_WALL_RIDGE_DEPTH,W-2*t,ridge_z,S.END_WALL_RIDGE_HEIGHT)
     # Tapered-style gussets at divider intersections, kept outside bottle clear volume.
+    gusset_x=boundary-S.GUSSET_DEPTH
     for y,width in ((c[0]-S.BOTTLE_DIVIDER/2,S.BOTTLE_DIVIDER),(W/2-S.SPINE_WIDTH/2,S.SPINE_WIDTH),(c[3]+S.BOTTLE_DIVIDER/2,S.BOTTLE_DIVIDER)):
-        block(m,a,y,S.GUSSET_DEPTH,width,f,S.GUSSET_HEIGHT)
+        block(m,gusset_x,y,S.GUSSET_DEPTH,width,f,S.GUSSET_HEIGHT)
     # Dovetails entirely inside the sidewall envelope; no inward bosses.
     seam_joint(m,t/2,True,H)
     seam_joint(m,W-t/2,False,H)

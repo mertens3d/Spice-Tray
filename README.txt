@@ -1,13 +1,13 @@
-SpiceTray V2 - modular Fusion Python script
+SpiceTray V13.1 - modular Fusion Python script
 
-Extract all seven Python files into your existing SpiceTray script folder,
-replacing SpiceTray.py. Keep your existing SpiceTray.manifest.
-Run from Fusion's Scripts and Add-Ins dialog. Edit settings.py to experiment.
-Each run creates a new document and reloads the helper modules.
+Keep SpiceTray.py and SpiceTray.manifest in this script folder. The implementation
+uses src/config.py and supporting packages under src/.
+Run from Fusion's Scripts and Add-Ins dialog. Edit src/config.py to experiment.
+Each run creates a new document and reloads the package modules.
 
 This is an experimental prototype. Python syntax was checked, but Fusion API
 execution and physical fit have not been tested. If a feature fails, the
-error dialog identifies its stage. Disable features in settings.py to isolate
+error dialog identifies its stage. Disable features in src/config.py to isolate
 problems. Inspect the stacking joint in section view and the slicer's overhang
 preview before printing; localized keys and the hollow rim may require bridging
 or support. The current lattice uses full diamonds only. Handle curves are

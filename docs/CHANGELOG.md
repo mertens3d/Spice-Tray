@@ -10,3 +10,17 @@
 - Added agent and design documentation.
 - Static Python compilation passed with the cached runtime.
 - Fusion runtime, volume, slicer, and physical prototype validation remain pending.
+
+## V13.1 - 2026-12-23
+- Converted the implementation to supporting `src/` packages compatible with the Fusion loader.
+- Changed outer-row clear allocation to 115 mm actual unobstructed length.
+- Moved 112.52 mm mock bottles to the outer longitudinal sections.
+- Calculated maximum middle-row bottle length as 70.65 mm.
+- Calculated exact four-bay clear width as 52.0625 mm.
+- Removed the continuous 2 mm floor skin; retained 3 mm x 5 mm ribs at z=0-5 mm.
+- Calculated lattice open area as 61.2912 percent of the half lattice field.
+- Limited 15 mm vertical corner rounding to exterior ends; seam remains square.
+- Recalculated total vertical budget to 159.125 mm and three-layer residual to 15.125 mm.
+- Documented horizontal dowel, underside plate, and reinforced-dovetail alternatives.
+- Preserved existing dovetails; no final hardware geometry added.
+- Python compile and static dimensional calculations passed.

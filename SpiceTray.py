@@ -17,26 +17,28 @@ def load_modules():
     package.__path__ = [str(pathlib.Path(__file__).resolve().parent)]
     sys.modules[PACKAGE] = package
     importlib.invalidate_caches()
-    return [importlib.import_module(PACKAGE+'.'+name) for name in ('settings','geometry','tray','stacking','handles','lattice','layer')]
+    return [importlib.import_module(PACKAGE+'.src.'+name) for name in (
+        'config','model','assembly','assembly.legacy_tray','geometry.stacking',
+        'geometry.handles','geometry.lattice','assembly.layer')]
 
 def run(context):
     app=adsk.core.Application.get()
     stage='Loading modules'
     try:
-        settings,geometry,tray,stacking,handles,lattice,layer=load_modules()
+        config,model,assembly,legacy_tray,stacking,handles,lattice,layer=load_modules()
         stage='Creating document'
-        model=geometry.Model()
-        if settings.PART != 'single':
-            stage='Modular layer: '+settings.PART
-            layer.create(model)
+        geometry_model=model.Model()
+        if config.PART != 'single':
+            stage='Modular layer: '+config.PART
+            layer.create(geometry_model)
             app.activeViewport.fit()
             return
         stage='Tray body'
-        tray.create(model)
-        for enabled,module,label in [(settings.ENABLE_STACKING,stacking,'Stacking'),(settings.ENABLE_HANDLES,handles,'Handles'),(settings.ENABLE_LATTICE,lattice,'Lattice')]:
+        legacy_tray.create(geometry_model)
+        for enabled,module,label in [(config.ENABLE_STACKING,stacking,'Stacking'),(config.ENABLE_HANDLES,handles,'Handles'),(config.ENABLE_LATTICE,lattice,'Lattice')]:
             if enabled:
                 stage=label
-                module.create(model)
+                module.create(geometry_model)
         app.activeViewport.fit()
     except Exception:
         app.userInterface.messageBox(stage+'\n'+traceback.format_exc())

@@ -1,5 +1,5 @@
 import math
-from . import settings as S
+from .. import config as S
 
 def create(m):
     left=(m.ol-S.GRIP_WIDTH)/2

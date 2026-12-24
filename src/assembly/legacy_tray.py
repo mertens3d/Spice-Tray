@@ -1,4 +1,4 @@
-from . import settings as S
+from .. import config as S
 
 def create(m):
     base=m.rect(0,0,m.ol,m.ow,0,S.CORNER_RADIUS)

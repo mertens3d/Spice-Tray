@@ -20,32 +20,39 @@
 | Initial floor clear opening | Proposed | 16.5 mm |
 | Printer nozzle | Measured/specification | 0.4 mm |
 
-## Derived V13 dimensions
+## Derived V13.1 dimensions
 - V12 assembled length: 347 mm.
 - V13 assembled length: 340.65 mm (`347 - 6.35`).
 - V12 assembled width: 209.55 mm.
 - V13 assembled width: 222.25 mm (`209.55 + 12.70`).
 - Each half length: 170.325 mm (`340.65 / 2`).
-- Prescribed section lengths: outer 115 mm, middle 110.65 mm, outer 115 mm.
+- Actual outer-row clear length: 115 mm.
+- Outer longitudinal section allowance: 135 mm, including 3 mm end wall, 5 mm end ridge,
+  115 mm clear bottle space, and 12 mm divider gusset depth.
+- Maximum middle-row clear length: 70.65 mm, from
+  `340.65 - 2*135`.
+- Per-bay transverse clear width: 52.0625 mm.
 - Nominal wall thickness: 3 mm.
 - End-wall thickness: 3 mm.
-- Floor thickness: 2 mm.
+- Continuous floor skin: removed.
 - Overall model height: 48 mm (`FLOOR + DEPTH`).
 - Divider height above floor: 12 mm.
 - V12 model height: 48 mm (calculated).
 
 ## Bottle layout
-The layer is divided into three longitudinal sections and four transverse bays. Nominal clear
-bay width is approximately 52.06 mm. Nominal clear middle section length is 110.65 mm, which
-is 1.87 mm shorter than the tallest measured 112.52 mm bottle. This is a significant middle-row
-usability conflict and requires ChatGPT approval or a revised length allocation.
+The layer is divided into three longitudinal sections and four transverse bays. The actual
+per-bay clear width is 52.0625 mm. The outer rows use 112.52 mm mock bottles. The middle row
+is intentionally shorter; the maximum unobstructed mock length is 70.65 mm. This includes
+the end-wall/ridge and divider-gusset allowances.
 
 ## Wall and floor
 - Continuous upper/lower side rails remain.
 - Diamond wall openings use the existing lattice module.
 - Nominal side and end walls are 3 mm.
-- The floor base remains 2 mm thick.
-- 3 mm by 5 mm ribs are placed on the floor, with 16.5 mm clear openings.
+- No continuous 2 mm floor skin remains.
+- 3 mm wide by 5 mm deep ribs rise from the z=0 printing surface.
+- 16.5 mm square clear openings are repeated over the open lattice field.
+- Calculated lattice open area is 61.2912 percent in the 35535.28125 mm2 half-footprint field.
 - An inward 5 mm deep by 6 mm high end-wall ridge is proposed.
 - Local 12 mm deep by 7 mm high gusset-like blocks reinforce divider intersections.
 
@@ -56,9 +63,10 @@ implemented pending hardware size, location, and assembly-direction approval.
 ## Stacking and vertical space
 - V12 measured prototype top clearance: 4 3/8 in = 111.125 mm.
 - V12 calculated model height: 48 mm.
-- Assumed tote internal height: 155 mm, not measured.
-- A maximum of 3 x 48 mm = 144 mm is consumed by layer bodies, before gap, lid, straps,
-  stacking engagement, and bottle overlap. This leaves no stacking geometry finalized.
+- Total available height to usable upper boundary: 159.125 mm.
+- Three V13.1 layer bodies require 144 mm if each remains 48 mm tall.
+- Calculated residual: 15.125 mm for lid clearance, stacking engagement, gaps, and straps.
+- No stacking geometry is finalized.
 
 ## Known geometry conflicts
 - The modeled tote width is 215.90 mm while the V13 tray is 222.25 mm wide; no physical tote

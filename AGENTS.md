@@ -15,13 +15,12 @@ design decisions in `docs/HANDOFF.md`.
 ## Architecture
 - `SpiceTray.py` is the preserved Fusion entry point and module loader.
 - `SpiceTray.manifest` is the preserved add-in manifest.
-- `settings.py` centralizes millimeter configuration.
-- `geometry.py` provides Fusion sketch/extrusion helpers.
-- `tray.py` is the legacy general tray body.
-- `layer.py` generates a V12/V13 tray half and layer assembly.
-- `lattice.py` creates wall openings and the lattice floor.
-- `stacking.py` is legacy stacking geometry and is disabled for V13 until approved.
-- `handles.py` is legacy handle geometry and is disabled for V13.
+- `src/config.py` centralizes millimeter configuration.
+- `src/model.py` provides Fusion sketch/extrusion helpers.
+- `src/assembly/` contains half and assembled-layer geometry.
+- `src/geometry/` contains lattice, stacking, and handle modules.
+- `src/utils/` contains small unit/support helpers.
+- `src/assembly/legacy_tray.py` preserves the legacy tray body.
 
 ## Units and coordinates
 - Store design dimensions in millimeters.
@@ -39,7 +38,7 @@ design decisions in `docs/HANDOFF.md`.
 - Avoid heat-set or bonded fasteners; final connection hardware remains mechanical and reversible.
 
 ## Geometry workflow
-1. Update `settings.py` dimensions and validation.
+1. Update `src/config.py` dimensions and validation.
 2. Generate the body and subtract the bottle cavity.
 3. Add perimeter rails, dividers, corner/end reinforcement, lattice, and gussets.
 4. Assemble identical halves in `assembled()` or generate one half in `PART='half'`.
@@ -49,7 +48,7 @@ design decisions in `docs/HANDOFF.md`.
 - Use uppercase descriptive names in millimeters, for example `ASSEMBLED_LENGTH`.
 - Add `_WIDTH`, `_DEPTH`, `_HEIGHT`, `_THICKNESS`, or `_CLEARANCE` when the name would otherwise
   be ambiguous.
-- Never place a mechanical value in multiple modules if it can be centralized in `settings.py`.
+- Never place a mechanical value in multiple modules if it can be centralized in `src/config.py`.
 - Derived dimensions must be formulas based on approved settings.
 
 ## Mechanical constraints

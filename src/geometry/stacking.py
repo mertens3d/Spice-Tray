@@ -1,4 +1,4 @@
-from . import settings as S
+from .. import config as S
 
 
 def create(m):
