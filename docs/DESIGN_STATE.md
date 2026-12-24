@@ -1,8 +1,8 @@
-# SpiceTray V13.2 Design State
+# SpiceTray V13.3 Design State
 
 ## Status
 - Baseline: V12 committed as Git root `dbb8936`.
-- Implementation: V13.2 staggered layout implemented; no Fusion runtime validation claimed.
+- Implementation: V13.3 continuous swim lanes implemented; no Fusion runtime validation claimed.
 - Default: `PART='half'`, yielding one printable half of one tray layer.
 
 ## Approved unambiguous requirements
@@ -19,6 +19,23 @@
 | Floor clear opening | Approved initial range | 15-20 mm |
 | Initial floor clear opening | Proposed | 16.5 mm |
 | Printer nozzle | Measured/specification | 0.4 mm |
+
+## V13.3 calculated dimensions
+- Swim lanes: 4.
+- Exterior wall thickness: 3 mm.
+- Interior divider thickness: 2.5 mm.
+- Swim lane clear width: `(222.25 - 6 - 7.5) / 4 = 52.1875 mm`.
+- Assembled clear lane length: `340.65 - 6 = 334.65 mm`.
+- Interior divider height: 20 mm above lattice.
+- Divider/lattice transition radius: 5 mm.
+- Floor lattice depth: 7.5 mm.
+- Rib width: 3 mm.
+- Nominal perpendicular clear opening: 16.5 mm.
+- Diamond line pitch: 19.5 mm perpendicular to each rib family.
+- Calculated diamond field open area: 71.2419 percent.
+- Vertical bottle clearance: 43.5417 mm.
+- Reserved lid clearance: 6 mm.
+- Layer pitch: 51.0417 mm.
 
 ## V13.2 approved and derived dimensions
 - Assembled length: 340.65 mm.
@@ -54,27 +71,24 @@
 - V12 model height: 48 mm (calculated).
 
 ## Bottle layout
-The V13.2 model uses four longitudinal lanes rather than a 3×4 bay grid.
-Each lane has 330 mm clear length. The top and bottom lanes use 120/90/120 mm staggered
-compartments. The two middle lanes use 110/110/110 mm compartments.
+The V13.3 model uses four continuous longitudinal swim lanes.
+Each lane has 334.65 mm clear assembled length. There are no transverse bottle dividers.
 
-The exact transverse lane clear width is 53.3125 mm.
-At 41.275 mm bottle diameter, lateral margin is 6.01875 mm per side.
-
-The 38 target containers shorter than 127 mm can be accommodated with 1-2 mm insertion
-clearance. They cannot all fit with 3 mm insertion clearance without changing the layout.
-The 127, 130.175 and 133.35 mm containers are unaccommodated.
+The exact lane clear width is 52.1875 mm.
+At 41.275 mm assumed maximum bottle diameter, lateral margin is 5.45625 mm per side.
+The 133.35 mm measured bottle is not length-restricted.
 
 ## Wall and floor
 - Continuous upper/lower side rails remain.
 - Diamond wall openings use the existing lattice module.
 - Nominal side and end walls are 3 mm.
 - No continuous 2 mm floor skin remains.
-- 3 mm wide by 5 mm deep ribs rise from the z=0 printing surface.
-- 16.5 mm square clear openings are repeated over the open lattice field.
-- Calculated lattice open area is 61.2912 percent in the 35535.28125 mm2 half-footprint field.
-- The V13.1 full-width end-wall ridge is removed.
-- Local gussets are restricted to divider planes and unused inter-bottle spaces.
+- 3 mm wide by 7.5 mm deep ribs rise from the z=0 printing surface.
+- Two 45-degree rib families form a diamond lattice.
+- Nominal perpendicular clear opening is 16.5 mm.
+- Calculated lattice open area is 71.2419 percent in the 35535.28125 mm2 half-footprint field.
+- Full-width end-wall ridges are removed.
+- 5 mm concave fillets transition divider and exterior-wall bases into the lattice.
 
 ## Mechanical connection
 The existing male/female dovetails remain. A replacement pin/screw/captive-nut scheme is not
@@ -91,7 +105,8 @@ implemented pending hardware size, location, and assembly-direction approval.
 ## Known geometry conflicts
 - The modeled tote width is 215.90 mm while the V13 tray is 222.25 mm wide; no physical tote
   width measurement is present.
-- At 3 mm insertion clearance, the 38 target bottles do not fit the stated compartment layout.
+- Diamond lattice open area is a 1 mm grid estimate, not Fusion-verified.
+- 5 mm base fillets and 20 mm divider heights require Fusion profile review.
 - No Fusion runtime or slicer validation has been performed.
 - The mating seam is clear of the central staggered compartments in the current pattern.
 - No Fusion runtime or slicer validation has been performed.

@@ -48,22 +48,22 @@ def bottle(m,length):
     m.extrude(sk,length/n.x,m.ops.NewBodyFeatureOperation)
 
 
-def lane_centers():
+def swim_lane_centers():
     return tuple(
         S.LAYER_WALL
-        + i*(S.LANE_CLEAR_WIDTH+S.LANE_DIVIDER_THICKNESS)
-        + S.LANE_CLEAR_WIDTH/2
-        for i in range(S.LANE_COUNT)
+        + i*(S.SWIM_LANE_CLEAR_WIDTH+S.INTERIOR_DIVIDER_THICKNESS)
+        + S.SWIM_LANE_CLEAR_WIDTH/2
+        for i in range(S.SWIM_LANE_COUNT)
     )
 
 
-def lane_y_bounds():
+def interior_divider_centers():
     return tuple(
-        (
-            S.LAYER_WALL+i*(S.LANE_CLEAR_WIDTH+S.LANE_DIVIDER_THICKNESS),
-            S.LANE_CLEAR_WIDTH,
-        )
-        for i in range(S.LANE_COUNT)
+        S.LAYER_WALL
+        + i*S.SWIM_LANE_CLEAR_WIDTH
+        + (i-1)*S.INTERIOR_DIVIDER_THICKNESS
+        + S.INTERIOR_DIVIDER_THICKNESS/2
+        for i in range(1,S.SWIM_LANE_COUNT)
     )
 
 
@@ -100,34 +100,57 @@ def seam_joint(m,y,male,height):
     m.extrude(sk,height,m.ops.JoinFeatureOperation if male else m.ops.CutFeatureOperation)
 
 
+def concave_fillet(m,y,radius,at_exterior=False):
+    """Extrude 5 mm quarter-radius transitions along one half length."""
+    s=m.wall_sketch('X',0)
+    z0=S.RIB_DEPTH
+    z1=z0+radius
+    def p(v,z):
+        xyz=(0,v,z)
+        return s.modelToSketchSpace(adsk.core.Point3D.create(*(n/10 for n in xyz)))
+    edges=(-1,1) if not at_exterior else (
+        (1,) if y<S.LAYER_WIDTH/2 else (-1,)
+    )
+    for side in edges:
+        side_y=y + (side*S.INTERIOR_DIVIDER_THICKNESS/2 if not at_exterior else 0)
+        outer=side_y+side*radius
+        cx=outer
+        cy=z1
+        a=p(side_y,z1)
+        b=p(cx-radius/math.sqrt(2) if side>0 else cx+radius/math.sqrt(2),
+             z0+radius-radius/math.sqrt(2))
+        c=p(outer,z0)
+        s.sketchCurves.sketchLines.addByTwoPoints(p(side_y,z0),a)
+        s.sketchCurves.sketchArcs.addByThreePoints(a,b,c)
+        s.sketchCurves.sketchLines.addByTwoPoints(c,p(side_y,z0))
+    n=adsk.core.Vector3D.create(0,0,1); n.transformBy(s.transform)
+    m.extrude(s,S.HALF_LENGTH/n.x,m.ops.JoinFeatureOperation)
+
+
 def half(m,right=False):
     L=S.HALF_LENGTH; W=S.LAYER_WIDTH; t=S.LAYER_WALL; f=S.FLOOR; H=f+S.DEPTH; a=S.HALF_END_WALL
     m.ol,m.ow,m.h=L,W,H
     exterior=m.rounded_left_end_rect(0,0,L,W,0,S.CORNER_RADIUS)
     body=m.extrude(exterior,H,m.ops.NewBodyFeatureOperation).bodies.item(0)
-    body.name='Spice Tray V13.2 half'
+    body.name='Spice Tray V13.3 half'
     block(m,a,t,L-a,W-2*t,H,-H,m.ops.CutFeatureOperation,0)
     rail(m,t,1); rail(m,W-t,-1)
-    # Four longitudinal lane dividers. Their 1 mm pitch allocation totals 3 mm.
-    for i in range(1,S.LANE_COUNT):
-        y=S.LAYER_WALL+(i-1)*(S.LANE_CLEAR_WIDTH+S.LANE_DIVIDER_THICKNESS)+S.LANE_CLEAR_WIDTH
-        block(m,a,y,L-a,S.LANE_DIVIDER_THICKNESS,f,S.DIVIDER_HEIGHT)
+    # Four continuous swim lanes; three structural longitudinal dividers.
+    for y in interior_divider_centers():
+        block(
+            m,
+            a,
+            y-S.INTERIOR_DIVIDER_THICKNESS/2,
+            L-a,
+            S.INTERIOR_DIVIDER_THICKNESS,
+            S.RIB_DEPTH,
+            S.INTERIOR_DIVIDER_HEIGHT,
+        )
+        concave_fillet(m,y,S.DIVIDER_BASE_FILLET_RADIUS)
 
-    # Staggered transverse boundaries stay inside individual lanes.
-    stagger_boundary=S.LANE_CLEAR_START_X+S.STAGGERED_LANE_LAYOUT[0]
-    middle_boundary=S.LANE_CLEAR_START_X+S.MIDDLE_LANE_LAYOUT[0]
-    for i,(y,width) in enumerate(lane_y_bounds()):
-        boundary=stagger_boundary if i in (0,S.LANE_COUNT-1) else middle_boundary
-        if boundary-S.TRANSVERSE_DIVIDER_THICKNESS/2 < L:
-            block(
-                m,
-                boundary-S.TRANSVERSE_DIVIDER_THICKNESS/2,
-                y,
-                S.TRANSVERSE_DIVIDER_THICKNESS,
-                width,
-                f,
-                S.DIVIDER_HEIGHT,
-            )
+    # Exterior-wall fillets face the adjacent lane.
+    concave_fillet(m,t,S.DIVIDER_BASE_FILLET_RADIUS,True)
+    concave_fillet(m,W-t,S.DIVIDER_BASE_FILLET_RADIUS,True)
     # Dovetails entirely inside the sidewall envelope; no inward bosses.
     seam_joint(m,t/2,True,H)
     seam_joint(m,W-t/2,False,H)
@@ -164,25 +187,20 @@ def assembled(m):
         parent=new(root,'Single layer').component
         o=new(parent,'Printable half'); m.root=o.component; half(m)
         instance(parent,o.component,2*L,W,0,math.pi)
+        if S.PART=='stacked':
+            for z in (S.LAYER_PITCH,2*S.LAYER_PITCH):
+                instance(parent,o.component,0,0,z,0)
+                instance(parent,o.component,2*L,W,z,math.pi)
         if S.SHOW_BOTTLES:
             group=new(parent,'Mock bottles - toggle visibility here').component
-            masters={}; x=0
-            lane_layouts=(
-                S.STAGGERED_LANE_LAYOUT,
-                S.MIDDLE_LANE_LAYOUT,
-                S.MIDDLE_LANE_LAYOUT,
-                S.STAGGERED_LANE_LAYOUT,
-            )
-            lane_lengths=((117.475,82.550,114.300),
-                          (104.775,107.950,101.600),
-                          (101.600,104.775,107.950),
-                          (114.300,82.550,117.475))
-            for i,(layout,lengths) in enumerate(zip(lane_layouts,lane_lengths)):
-                y=lane_centers()[i]
-                x=S.LANE_CLEAR_START_X
-                for j,(length,bl) in enumerate(zip(layout,lengths)):
-                    square=S.SQUARE_BOTTLES and i==1
-                    args=(x+(length-bl)/2,y,f+S.MOCK_DIAMETER/2)
+            masters={}
+            lane_mixes=((133.350,114.300),(117.475,107.950),(104.775,82.550),(82.550,53.975))
+            for i,lengths in enumerate(lane_mixes):
+                y=swim_lane_centers()[i]
+                x=3.0
+                for bl in lengths:
+                    square=S.SQUARE_BOTTLES and i in (1,2)
+                    args=(x,y,f+S.MOCK_DIAMETER/2)
                     key=(bl,square)
                     if key not in masters:
                         o=new(group,('Square' if square else 'Round')+' bottle %.2f mm'%bl,*args)
@@ -190,7 +208,7 @@ def assembled(m):
                         (square_bottle if square else bottle)(m,bl)
                     else: o=instance(group,masters[key],*args)
                     o.opacity=S.BOTTLE_OPACITY
-                    x+=length+S.TRANSVERSE_DIVIDER_THICKNESS
+                    x+=bl+5.0
     finally: m.root=root
 
 

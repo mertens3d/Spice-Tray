@@ -52,8 +52,9 @@ design decisions in `docs/HANDOFF.md`.
 - Derived dimensions must be formulas based on approved settings.
 
 ## Mechanical constraints
-- Default V13.2 output is one half of one tray layer.
-- V13.2 uses four longitudinal lanes with staggered 120/90/120 and 110/110/110 boundaries.
+- Default V13.3 output is one half of one tray layer.
+- V13.3 uses four continuous longitudinal swim lanes.
+- V13.3 removes all transverse bottle-length dividers.
 - Two halves must be identical and interchangeable by 180-degree rotation.
 - The lattice floor must retain a flat printing surface and support-free openings.
 - Bottle visualization is optional and must not change solid geometry.

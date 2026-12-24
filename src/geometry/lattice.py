@@ -73,7 +73,7 @@ def create(m):
 
 
 def create_floor(m):
-    """Create a support-free lattice with no continuous floor skin."""
+    """Create a 45-degree diamond lattice with no continuous floor skin."""
     if S.RIB_WIDTH <= 0 or S.RIB_DEPTH <= 0:
         raise ValueError('RIB_WIDTH and RIB_DEPTH must be positive')
     if not 15 <= S.FLOOR_CLEAR_OPENING <= 20:
@@ -83,41 +83,78 @@ def create_floor(m):
     x1 = S.HALF_LENGTH - S.LAYER_WALL
     y0 = S.LAYER_WALL
     y1 = S.LAYER_WIDTH - S.LAYER_WALL
-    opening = S.FLOOR_CLEAR_OPENING
-    pitch = opening + S.RIB_WIDTH
 
-    # Ribs run from the flat z=0 printing surface to z=5 mm.
-    # They do not overlap a continuous floor skin.
-    x = x0
-    while x <= x1:
-        m.extrude(
-            m.rect(x, y0, S.RIB_WIDTH, y1-y0, 0),
-            S.RIB_DEPTH,
-            m.ops.JoinFeatureOperation,
-        )
-        x += pitch
-    y = y0
-    while y <= y1:
-        m.extrude(
-            m.rect(x0, y, x1-x0, S.RIB_WIDTH, 0),
-            S.RIB_DEPTH,
-            m.ops.JoinFeatureOperation,
-        )
-        y += pitch
+    pitch_perpendicular = S.FLOOR_CLEAR_OPENING + S.RIB_WIDTH
+    line_delta = pitch_perpendicular*math.sqrt(2)
+    normal = (1/math.sqrt(2), 1/math.sqrt(2))
+
+    def add_family(sum_family):
+        c_min = y0-x1 if not sum_family else y0+y0
+        c_max = y1-x0 if not sum_family else y1+y1
+        c_values = []
+        c = c_min
+        while c <= c_max:
+            c_values.append(c)
+            c += line_delta
+        if not c_values or abs(c_values[0]-c_min)>1e-6:
+            c_values.insert(0,c_min)
+
+        for c in c_values:
+            candidates=[]
+            if sum_family:
+                intersections=((x0,c-x0),(x1,c-x1),(c-y0,y0),(c-y1,y1))
+            else:
+                intersections=((x0,x0-c),(x1,x1-c),(c+y0,y0),(c+y1,y1))
+            for x,y in intersections:
+                if x0-1e-6 <= x <= x1+1e-6 and y0-1e-6 <= y <= y1+1e-6:
+                    candidates.append((x,y))
+            unique=[]
+            for point in candidates:
+                if not any(abs(point[0]-q[0])<1e-6 and abs(point[1]-q[1])<1e-6 for q in unique):
+                    unique.append(point)
+            if len(unique)<2:
+                continue
+            p0,p1=unique[0],unique[1]
+            dx=p1[0]-p0[0]; dy=p1[1]-p0[1]
+            length=math.sqrt(dx*dx+dy*dy)
+            nx=-dy/length*S.RIB_WIDTH/2
+            ny=dx/length*S.RIB_WIDTH/2
+            sk=m.root.sketches.add(m.root.xYConstructionPlane)
+            points=[
+                m.point(p0[0]+nx,p0[1]+ny),
+                m.point(p1[0]+nx,p1[1]+ny),
+                m.point(p1[0]-nx,p1[1]-ny),
+                m.point(p0[0]-nx,p0[1]-ny),
+            ]
+            m.polygon(sk,points)
+            m.extrude(sk,S.RIB_DEPTH,m.ops.JoinFeatureOperation)
+
+    add_family(False)
+    add_family(True)
 
 
 def floor_open_area_metrics():
     x_span = S.HALF_LENGTH - 2*S.LAYER_WALL
     y_span = S.LAYER_WIDTH - 2*S.LAYER_WALL
-    pitch = S.FLOOR_CLEAR_OPENING + S.RIB_WIDTH
-    nx = max(0, int(math.floor((x_span-S.RIB_WIDTH)/pitch)))
-    ny = max(0, int(math.floor((y_span-S.RIB_WIDTH)/pitch)))
     field_area = x_span*y_span
-    open_area = nx*ny*S.FLOOR_CLEAR_OPENING*S.FLOOR_CLEAR_OPENING
+    pitch = S.FLOOR_CLEAR_OPENING + S.RIB_WIDTH
+    line_delta = pitch*math.sqrt(2)
+    sample = 1.0
+    open_area = 0.0
+    y = S.LAYER_WALL + sample/2
+    while y < S.LAYER_WIDTH-S.LAYER_WALL:
+        x = S.LAYER_WALL + sample/2
+        while x < S.HALF_LENGTH-S.LAYER_WALL:
+            diff_nearest = abs((x-y)/line_delta-round((x-y)/line_delta))*line_delta/math.sqrt(2)
+            sum_nearest = abs((x+y)/line_delta-round((x+y)/line_delta))*line_delta/math.sqrt(2)
+            if diff_nearest > S.RIB_WIDTH/2 and sum_nearest > S.RIB_WIDTH/2:
+                open_area += sample*sample
+            x += sample
+        y += sample
     return {
         'field_area_mm2': field_area,
         'open_area_mm2': open_area,
         'open_percentage': 100*open_area/field_area if field_area else 0,
-        'openings_x': nx,
-        'openings_y': ny,
+        'rib_pitch_perpendicular_mm': pitch,
+        'rib_delta_mm': line_delta,
     }

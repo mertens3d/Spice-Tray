@@ -36,3 +36,16 @@
 - Added static inventory support for 41 measured containers.
 - Established target accommodation at 1-2 mm insertion clearance.
 - Flagged 3 mm insertion clearance as infeasible without layout changes.
+
+## V13.3 - 2026-12-23
+- Preserved V13.2 with Git tag `V13.2`.
+- Removed transverse and staggered compartment geometry.
+- Implemented four continuous swim lanes.
+- Set lane clear width to 52.1875 mm and assembled clear lane length to 334.65 mm.
+- Added 2.5 mm longitudinal dividers at 20 mm height.
+- Added 5 mm concave divider and exterior-wall base fillets.
+- Increased lattice depth to 7.5 mm.
+- Replaced rectangular lattice with intersecting +45/-45 degree ribs.
+- Calculated vertical bottle clearance as 43.5417 mm.
+- Calculated diamond field open area as 71.2419 percent.
+- No Fusion runtime or physical-print validation performed.
