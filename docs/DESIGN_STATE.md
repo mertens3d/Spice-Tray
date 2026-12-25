@@ -1,9 +1,8 @@
 # SpiceTray — Canonical mechanical design specification
 
-**Design baseline:** V15 candidate | **Status:** partial Fusion execution; not physically tested.
-The user reported that the earlier V14.2 selective rebuilds appeared to work. V15 is not
-approved for printing or for use with valuable external references. V14.2 is preserved at
-`b68a6ea`.
+**Design baseline:** V15.1 candidate | **Status:** partial Fusion execution; physical
+validation pending. V15 is preserved at `d9d366a` and V14.2 at `b68a6ea`. Do not use
+this candidate for full-size printing or with valuable external references.
 
 ## 1. Authority and status
 
@@ -13,7 +12,7 @@ be calculated from its inputs. `AGENTS.md` governs code architecture and validat
 `docs/HANDOFF.md` records implementation state, deviations and evidence. Historical designs
 are archived under `docs/versions/`; V13.6 is preserved in Git as commit `4097024`.
 
-V15 supersedes the archived V14.2 state where the two differ. Current builders
+V15.1 supersedes the archived V15 state where the two differ. Current builders
 are transitional: the selected independent corner-column strategy changes the former
 integrated column/base into separate printed parts. Do not assume the old floor and column
 connection, corrected profiles, or mating interfaces have been validated.
@@ -27,7 +26,7 @@ subgroups. The bridge group contains the central sidewall and divider sections. 
 and tote reside only under their respective top-level groups. Names and ownership attributes
 are centralized in `src/assembly/names.py`; builders use shared `src/config.py` inputs.
 Floor and column mirrored occurrences reuse their primary geometry. `Joining Hardware`
-contains `Floor Butterfly Keys`, `Sidewall Butterfly Keys`, and initially hidden
+contains `Floor Butterfly Keys`, `Sidewall Butterfly Keys`, `Swim Lane Butterfly Keys`, and initially hidden
 `Joint Fit Coupons`. Each key and coupon piece is a separate selectable component.
 
 The Fusion command uses the active design, shows existing groups and accepts any selection.
@@ -68,7 +67,7 @@ the two end panels and side panels down
 into their separate corner-column grooves and bottom slots; slide the three divider panels
 per lane down into their foundation slots and endwall grooves; apply adhesive after dry-fit.
 The order is a design rule, not a validated insertion simulation. No corner dovetails are
-used. Floor and sidewall butterfly keys are generated separately for adhesive retention.
+used. Floor, sidewall and divider butterfly keys are generated separately for adhesive retention.
 This sequence has not been simulated or physically checked.
 
 ## 3. Quantitative parameter register
@@ -103,6 +102,7 @@ All dimensions are millimeters.
 | Corner key clearance | 0.15 per side and at bottom | P |
 | Base perimeter inward extension | 5.05 | P, includes 0.05 CAD overlap |
 | Perimeter and divider foundation fillets | R5 | R, retained |
+| End foundation shoulder / radius | 1.2 / R5 | P, separately configured; see corner constraint |
 | Divider foundation receiver / shoulder / full width | 2.8 / 1.2 each side / 15.2 | D |
 | Floor lattice rib width / perpendicular clear opening | 3.0 / 16.5 | R, retained |
 | Floor opening internal corner radius | R1 | R, retained |
@@ -119,8 +119,10 @@ All dimensions are millimeters.
 | Butterfly length / end width / waist | 16 / 8 / 4 | P |
 | Butterfly corner radius / clearance per side | 0.6 / 0.15 | P |
 | Butterfly minimum nominal surrounding web | 2.4 | P, unverified after blends |
-| Side butterfly total thickness / exterior addition / blend | 5 / 2 / R0.8 | P |
-| Side butterfly center height above floor | 12 | P |
+| Side butterfly total thickness / exterior addition / root blend | 4 / 1 / R0.5 | P |
+| Divider butterfly total thickness / additions each side / root blend | 3.5 / 0.5 / R0.35 | P |
+| Butterfly pad end corner / center height above floor | R3 / 12 | P |
+| Floor / side / divider key count | 4 / 4 / 6 | D |
 | Panel sections per longitudinal wall | 3 | R, first iteration |
 | Side panel joint break fractions | 0.3133 / 0.6867 of clear run | P |
 | Divider panel joint break fractions | 0.3695 / 0.6305 of clear run | P |
@@ -158,8 +160,20 @@ Retain the legacy R5 perimeter and add straight single-sided R5 foundations besi
 end panels. The divider foundation has a 2.8 mm slot region, 1.2 mm horizontal shoulders,
 and R5 concave sections on both sides: total width 15.2 mm. Shoulder tops are Z=9; the
 bottle resting plane remains Z=4. The shoulder/arc junction is intentionally sharp, as
-approved by the user to preserve R5 and the 15.2 mm width; it is not tangent. Corner
-transitions and overlap with the inherited perimeter remain unverified in Fusion.
+approved by the user to preserve R5 and the 15.2 mm width; it is not tangent.
+The corner cove is joined to each column, not duplicated in the floor. At the near end
+its revolved cross-section lies in the column's X,Y=0..14 quadrant and above Z=4. Its
+X/Z profile matches the end foundation (inner X=3.15, shoulder end X=4.35, outer X=9.35)
+and revolves 90 degrees about the vertical axis at (14,14); the opposite column uses the
+reflected axis and opposite angle. Cut the panel grooves after joining the cove. The
+mirrored primary columns produce the opposite-end coves. Floor foundations stop at the
+column boundary; the column cove meets them there without intentionally overlapping their
+volumes. Column/cove and floor/cove contact, groove cuts and surface continuity require
+Fusion section and interference checks.
+
+End foundation radius and shoulder have separate inputs. **Current limitation:** the
+revolved corner requires the side and end profiles to match and rejects unequal settings;
+a variable-profile transition is needed before they can differ in an assembled build.
 Bottom finger receivers are cut through the 4 mm floor. Side and end slots are 3.3 mm wide
 and extend 0.15 mm beyond the exterior base face, so they are edge-open rather than enclosed.
 At the exterior corner
@@ -188,8 +202,8 @@ path remain unverified; do not require a fixed bottle orientation.
 
 The mock tote width is 215.9 mm, versus the 222.25 mm tray width. The 6.35 mm total
 interference is intentionally shown by the ghost tote and is not solved by increasing tote
-or tray width. Including opposing 2 mm butterfly pads increases the assumed total excess to
-10.35 mm. The 15.2 mm divider foundation overlaps a centered 41.275 mm square bottle's
+or tray width. Including opposing 1 mm butterfly pads increases the assumed total excess to
+8.35 mm. The 15.2 mm divider foundation overlaps a centered 41.275 mm square bottle's
 plan footprint by approximately 0.894 mm per adjacent divider; this is a plan calculation,
 not a 3D collision test. Measure the actual tote's usable width, taper and length before changing the
 tray envelope or claiming fit.
@@ -267,8 +281,14 @@ Divider panels span X=8..332.65 to enter the endwall grooves. Break fractions
 `(0.3695, 0.6305)` give X=127.9582 and 212.6918. Their joints are about 16 mm offset from
 the sidewall joints, and the central divider segment also crosses the base seam. These
 break fractions scale with the configured tray length. Four sidewall butterfly mortises
-cross the two joints on each side at Z=16; keys are 5 mm thick, with 2 mm reinforcement
-outward and the interior face flush. Four floor mortises cross the base seam, one per lane,
+cross the two joints on each side at Z=16; keys are 4 mm thick, with 1 mm reinforcement
+outward and the interior face flush. Six divider keys cross the two joints in each of the
+three divider walls at Z=16; thickness is 3.5 mm, with 0.5 mm added to each face.
+The pad's panel-local outline extends 13.55 mm from the joint, from local height 5.45
+to 18.55 mm, with R3 corners at the remote end. Root blends are R0.5 for sidewalls
+and R0.35 for dividers. These dimensions derive from half key length/width, configured
+clearance, the 2.4 mm nominal web and R3 end corners. Side, divider and floor key outlines,
+clearances and nominal web inputs are separately configurable. Four floor mortises cross the base seam, one per lane,
 through the 4 mm floor. Half mortises and their support pads are mirrored with the identical
 base halves. All keys use the same six-corner rounded outline, offset normally by 0.15 mm
 for the mortise. The seam beam is locally widened to cover the nominal outline plus 2.4 mm
@@ -294,7 +314,7 @@ clearance and rectangular bed fit. Static results for the current parameters:
 - Three-layer top is Z=148.0834 against the assumed 155 mm tote interior (6.9166 mm).
 - The reserved 6 mm lid clearance is met statically by 0.9166 mm; there are no stacking
   supports or actual loaded-stack measurements in this iteration.
-- Tote interior width is 6.35 mm smaller than the tray, or 10.35 mm with side pads.
+- Tote interior width is 6.35 mm smaller than the tray, or 8.35 mm with side pads.
 - Divider foundation overlaps the assumed centered square bottle footprint by 0.894 mm.
 
 The selection dialog builds the chosen groups in the current design. The previous
@@ -309,8 +329,9 @@ physical performance.
 
 ### Outstanding geometry corrections
 
-The user reported the earlier longitudinal wall profiles looked good. V15 changes, curved
-corner cutbacks, keyed feet and backed endwall grooves are not yet verified in Fusion.
+The user reported the earlier longitudinal wall profiles looked good. V15.1 component
+builders ran in Fusion, except that hardware failed during coupon construction. Coves,
+reinforced wall joints and revised coupons are not yet visually verified in Fusion.
 Still required: check R5 foundation interference, receiver and bottle clearances,
 panel seating and flush undersides; verify strap reinforcement and add necessary stacking supports.
 Keep wall lightening off until the structural geometry is reviewed and approved.
@@ -327,18 +348,32 @@ the initially hidden hardware subgroup outside the tray for independent export. 
 receivers are 24 x 20 x 4 mm; the corner socket is 2.15 mm deep, while the other sockets
 are through-cut. Rectangular inserts measure 8 x 3 x 4, 12 x 2.5 x 4 and 2.5 x 2.5 x 2 mm
 respectively, with their corresponding joint clearances, each on a 2 mm handling plate.
-The butterfly uses the common 4 mm floor key and mortise. These closed-hole clearance
-samples do not reproduce the full sliding channel and omit finger-tip chamfers. Print and
-test coupons before full parts.
+The floor butterfly coupon uses the 4 mm floor key and mortise. Additional sidewall and
+divider butterfly coupons each use two 20 x 23.5 mm panel halves built with the same pad,
+blend and half-mortise generator as the actual wall, plus the corresponding separate
+4 mm or 3.5 mm key. The closed-hole sliding coupon does not reproduce the full sliding
+channel, and rectangular coupons omit finger-tip chamfers. Print and test coupons before
+full parts.
 The clearances are provisional, not calibrated for the Ender 3 V2 Neo's 0.4 mm nozzle.
 
 Do not print full-size parts until the 2.25 mm bed overrun and tote-width conflict
 are resolved by measurement or a user-approved design change.
 
 The user reports that V13.6 printed successfully and appears reasonably strong; destructive
-strength testing was not performed. A hardware-only V15 Fusion build failed on a two-body
-coupon insert; its replacement construction has not yet been rerun. Complete V15 generation,
-component alignment, insertion order, bottle/tote interference and physical behavior remain
+strength testing was not performed. V15's corrected hardware build reached the final
+butterfly coupon in Fusion without a logged exception. In a V15.1 all-groups Fusion run, hardware failed while
+constructing a wall coupon; other group builders completed. The user reports that most
+of the model is not visible; effective visibility and active component need inspection.
+Component alignment, insertion order, bottle/tote interference and physical behavior remain
 unverified.
 V13.6 geometry is archived in `docs/versions/V13.6.md` and preserved at Git commit
 `4097024`.
+
+## 11. Future floor experiment (not implemented)
+
+Evaluate an optional Voronoi floor alternative to the existing diamond lattice. Retain the
+4 mm floor, minimum 3 mm ribs, rounded opening corners and opening sizes comparable to the
+existing lattice; protect continuous perimeter and divider foundations, finger slots,
+butterfly mortises and the reinforced seam beam. Preserve identical rotated halves. Prefer
+moderately varied cells and three-way interior junctions. Keep the diamond option and
+compare printed specimens by physical strength testing before changing the design.

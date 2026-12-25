@@ -7,6 +7,7 @@ import adsk.core
 from .. import config as S
 from ..geometry import lattice
 from ..geometry.modular import (
+    butterfly_pad_envelope,
     butterfly_profile,
     corner_column_geometry,
     corner_key_rectangles,
@@ -65,27 +66,30 @@ def _cut_rectangles(model, rectangles, depth, participant, sketch_z=0):
     model.extrude(sketch, depth, model.ops.CutFeatureOperation, participant)
 
 
-def _draw_butterfly(model, sketch, center_x, center_y, clearance=0.0):
+def _draw_butterfly(model, sketch, center_x, center_y, clearance=0.0,
+                    outline=S.FLOOR_BUTTERFLY_OUTLINE):
     lines = sketch.sketchCurves.sketchLines
     arcs = sketch.sketchCurves.sketchArcs
 
     def point(pair):
         return model.point(center_x+pair[0], center_y+pair[1])
 
-    for start, middle, end in butterfly_profile(clearance=clearance):
+    for start, middle, end in butterfly_profile(*outline, clearance=clearance):
         if middle is None:
             lines.addByTwoPoints(point(start), point(end))
         else:
             arcs.addByThreePoints(point(start), point(middle), point(end))
 
 
-def _cut_butterflies(model, centers, sketch_z, depth, body):
+def _cut_butterflies(model, centers, sketch_z, depth, body,
+                     outline=S.FLOOR_BUTTERFLY_OUTLINE,
+                     clearance=S.FLOOR_BUTTERFLY_CLEARANCE):
     if not centers:
         return
     sketch = model.root.sketches.add(
         model.plane(model.root.xYConstructionPlane, sketch_z))
     for x, y in centers:
-        _draw_butterfly(model, sketch, x, y, S.BUTTERFLY_CLEARANCE)
+        _draw_butterfly(model, sketch, x, y, clearance, outline)
     model.extrude(sketch, depth, model.ops.CutFeatureOperation, [body])
 
 
@@ -216,15 +220,63 @@ def _corner_column(model, x, y, operation=None):
     return model.extrude(sketch, S.CORNER_COLUMN_HEIGHT, operation)
 
 
-def _foundation(model, axis, start, end, center, receiver_width, sides):
-    inner, shoulder, outer = foundation_profile(receiver_width)
+def _corner_cove(model, y):
+    _, _, _, center = corner_column_geometry()
+    side_inner = S.PANEL_THICKNESS+S.FINGER_SLOT_CLEARANCE
+    end_inner = S.END_PANEL_THICKNESS+S.FINGER_SLOT_CLEARANCE
+    if (abs(center[0]-S.CORNER_COLUMN_LENGTH) > 1e-8
+            or abs(center[1]-S.CORNER_COLUMN_WIDTH) > 1e-8
+            or abs(side_inner-end_inner) > 1e-8
+            or abs(S.FOUNDATION_RADIUS-S.END_FOUNDATION_RADIUS) > 1e-8
+            or abs(S.FOUNDATION_SHOULDER_WIDTH-S.END_FOUNDATION_SHOULDER_WIDTH) > 1e-8):
+        raise ValueError("Corner cove requires matching side and end foundation profiles")
+    radius = S.END_FOUNDATION_RADIUS
+    shoulder = end_inner+S.END_FOUNDATION_SHOULDER_WIDTH
+    outer = shoulder+radius
+    if outer >= center[0]:
+        raise ValueError("Corner cove extends beyond its revolution axis")
+    cy = center[1] if y == 0 else S.LAYER_WIDTH-center[1]
+    sketch = model.wall_sketch("Y", cy)
+
+    def p(x, z):
+        return sketch.modelToSketchSpace(
+            adsk.core.Point3D.create(x/10, cy/10, z/10))
+
+    lines, arcs = sketch.sketchCurves.sketchLines, sketch.sketchCurves.sketchArcs
+    z0, z1 = S.FLOOR_THICKNESS, S.FLOOR_THICKNESS+radius
+    lines.addByTwoPoints(p(end_inner, z0), p(end_inner, z1))
+    lines.addByTwoPoints(p(end_inner, z1), p(shoulder, z1))
+    arcs.addByThreePoints(p(shoulder, z1),
+                          p(outer-radius/math.sqrt(2), z1-radius/math.sqrt(2)),
+                          p(outer, z0))
+    lines.addByTwoPoints(p(outer, z0), p(end_inner, z0))
+    axis = lines.addByTwoPoints(p(center[0], z0), p(center[0], z1))
+    axis.isConstruction = True
+    if sketch.profiles.count != 1:
+        raise RuntimeError(f"Expected one corner cove profile; found {sketch.profiles.count}")
+    revolutions = model.root.features.revolveFeatures
+    feature_input = revolutions.createInput(
+        sketch.profiles.item(0), axis, model.ops.JoinFeatureOperation)
+    if not feature_input:
+        raise RuntimeError("Could not define corner cove revolution")
+    angle = math.pi/2 if y == 0 else -math.pi/2
+    if not feature_input.setAngleExtent(False, adsk.core.ValueInput.createByReal(angle)):
+        raise RuntimeError("Could not set corner cove angle")
+    if not revolutions.add(feature_input):
+        raise RuntimeError("Could not create corner cove")
+    sketch.isVisible = False
+
+
+def _foundation(model, axis, start, end, center, receiver_width, sides,
+                radius=S.FOUNDATION_RADIUS, shoulder_width=S.FOUNDATION_SHOULDER_WIDTH):
+    inner, shoulder, outer = foundation_profile(receiver_width, shoulder_width, radius)
     if start >= end or not sides or any(side not in (-1, 1) for side in sides):
         raise ValueError("Invalid foundation span or side")
     sketch = model.wall_sketch(axis, start)
     lines = sketch.sketchCurves.sketchLines
     arcs = sketch.sketchCurves.sketchArcs
     z0 = S.FLOOR_THICKNESS
-    z1 = z0+S.FOUNDATION_RADIUS
+    z1 = z0+radius
 
     def point(offset, z):
         xyz = ((start, center+offset, z) if axis == "X"
@@ -235,8 +287,8 @@ def _foundation(model, axis, start, end, center, receiver_width, sides):
         a = point(side*inner, z0-0.05)
         b = point(side*inner, z1)
         c = point(side*shoulder, z1)
-        mid = point(side*(outer-S.FOUNDATION_RADIUS/math.sqrt(2)),
-                    z1-S.FOUNDATION_RADIUS/math.sqrt(2))
+        mid = point(side*(outer-radius/math.sqrt(2)),
+                    z1-radius/math.sqrt(2))
         d = point(side*outer, z0)
         e = point(side*outer, z0-0.05)
         lines.addByTwoPoints(a, b)
@@ -274,8 +326,10 @@ def _build_base(model):
             model, S.HALF_LENGTH-S.SEAM_BEAM_WIDTH, 0,
             S.SEAM_BEAM_WIDTH, S.LAYER_WIDTH, 0, S.FLOOR_THICKNESS,
         )
-        key_half_length = S.BUTTERFLY_LENGTH/2+S.BUTTERFLY_CLEARANCE+S.BUTTERFLY_MIN_WEB
-        key_half_width = S.BUTTERFLY_WIDTH/2+S.BUTTERFLY_CLEARANCE+S.BUTTERFLY_MIN_WEB
+        key_half_length = (S.FLOOR_BUTTERFLY_OUTLINE[0]/2+S.FLOOR_BUTTERFLY_CLEARANCE
+                           +S.FLOOR_BUTTERFLY_MIN_WEB)
+        key_half_width = (S.FLOOR_BUTTERFLY_OUTLINE[1]/2+S.FLOOR_BUTTERFLY_CLEARANCE
+                          +S.FLOOR_BUTTERFLY_MIN_WEB)
         for center_y in legacy.swim_lane_centers():
             legacy.block(model, S.HALF_LENGTH-key_half_length,
                          center_y-key_half_width, key_half_length,
@@ -290,16 +344,17 @@ def _build_base(model):
         _foundation(model, "Y", S.CORNER_COLUMN_WIDTH,
                     S.LAYER_WIDTH-S.CORNER_COLUMN_WIDTH,
                     S.END_PANEL_THICKNESS/2,
-                    S.END_PANEL_THICKNESS+2*S.FINGER_SLOT_CLEARANCE, (1,))
+                    S.END_PANEL_THICKNESS+2*S.FINGER_SLOT_CLEARANCE, (1,),
+                    S.END_FOUNDATION_RADIUS, S.END_FOUNDATION_SHOULDER_WIDTH)
         end_inner = S.END_PANEL_THICKNESS+S.FINGER_SLOT_CLEARANCE
-        end_outer = end_inner+S.FOUNDATION_SHOULDER_WIDTH+S.FOUNDATION_RADIUS
+        end_outer = end_inner+S.END_FOUNDATION_SHOULDER_WIDTH+S.END_FOUNDATION_RADIUS
         _cut_rectangles(
             model,
             [(end_inner, center-S.FOUNDATION_DIVIDER_RECEIVER_WIDTH/2,
               end_outer-end_inner, S.FOUNDATION_DIVIDER_RECEIVER_WIDTH)
              for center in legacy.interior_divider_centers()],
-            -S.FOUNDATION_RADIUS, [body],
-            sketch_z=S.FLOOR_THICKNESS+S.FOUNDATION_RADIUS,
+            -S.END_FOUNDATION_RADIUS, [body],
+            sketch_z=S.FLOOR_THICKNESS+S.END_FOUNDATION_RADIUS,
         )
         _base_slots(model, body)
         _cut_butterflies(
@@ -523,69 +578,92 @@ def _panel_occurrence(model, name, x, y, z, rotation, build):
     return occurrence
 
 
-def _butterfly_key(model, name, x, y, z, thickness, rotation=None):
+def _butterfly_key(model, name, x, y, z, thickness, rotation=None,
+                   outline=S.FLOOR_BUTTERFLY_OUTLINE):
     def build():
         sketch = model.root.sketches.add(model.root.xYConstructionPlane)
-        _draw_butterfly(model, sketch, 0, 0)
+        _draw_butterfly(model, sketch, 0, 0, outline=outline)
         feature = model.extrude(sketch, thickness, model.ops.NewBodyFeatureOperation)
         feature.bodies.item(0).name = name
 
     return _panel_occurrence(model, name, x, y, z, rotation, build)
 
 
+def _butterfly_pads(model, body, start, end, sections, thickness, additions,
+                    center_height, outline, clearance, web, blend_radius):
+    joints = tuple(section[1] for section in sections[:-1])
+    radius = S.BUTTERFLY_PAD_END_RADIUS
+    half_length, bottom, top = butterfly_pad_envelope(
+        outline, clearance, web, radius, center_height)
+    if bottom <= 0 or top >= S.DIVIDER_PANEL_MAIN_TOP_Z-S.FLOOR_THICKNESS:
+        raise ValueError("Butterfly reinforcement does not fit the sidewall height")
+    if blend_radius <= 0 or not additions or any(abs(extra) <= blend_radius for extra in additions):
+        raise ValueError("Invalid butterfly reinforcement radius or thickness")
+    centers = []
+    for joint in joints:
+        if abs(joint-start) < 1e-6:
+            seam, direction = 0.0, 1
+        elif abs(joint-end) < 1e-6:
+            seam, direction = end-start, -1
+        else:
+            continue
+        far = seam+direction*half_length
+        if min(seam, far) < -1e-6 or max(seam, far) > end-start+1e-6:
+            raise ValueError("Butterfly reinforcement exceeds its panel")
+        for extra in additions:
+            base_z = thickness if extra > 0 else 0.0
+            pad_z = base_z-math.copysign(0.05, extra)
+            sketch = model.root.sketches.add(model.plane(model.root.xYConstructionPlane, pad_z))
+            lines, arcs = sketch.sketchCurves.sketchLines, sketch.sketchCurves.sketchArcs
+            def p(t, y):
+                return model.point(seam+direction*t, y)
+            mid = radius/math.sqrt(2)
+            lines.addByTwoPoints(p(0, bottom), p(half_length-radius, bottom))
+            arcs.addByThreePoints(p(half_length-radius, bottom),
+                                  p(half_length-radius+mid, bottom+radius-mid),
+                                  p(half_length, bottom+radius))
+            lines.addByTwoPoints(p(half_length, bottom+radius),
+                                 p(half_length, top-radius))
+            arcs.addByThreePoints(p(half_length, top-radius),
+                                  p(half_length-radius+mid, top-radius+mid),
+                                  p(half_length-radius, top))
+            lines.addByTwoPoints(p(half_length-radius, top), p(0, top))
+            lines.addByTwoPoints(p(0, top), p(0, bottom))
+            model.extrude(sketch, extra+math.copysign(0.05, extra),
+                          model.ops.JoinFeatureOperation)
+            edges = adsk.core.ObjectCollection.create()
+            for edge in body.edges:
+                point = edge.pointOnEdge
+                x, y, z = point.x*10, point.y*10, point.z*10
+                if (abs(z-base_z) < 0.002 and abs(x-seam) > 0.002
+                        and min(seam, far)-0.002 <= x <= max(seam, far)+0.002
+                        and bottom-0.002 <= y <= top+0.002):
+                    edges.add(edge)
+            if edges.count < 3:
+                raise RuntimeError(f"Expected butterfly pad blend edges; found {edges.count}")
+            features = model.root.features.filletFeatures
+            feature_input = features.createInput()
+            feature_input.edgeSetInputs.addConstantRadiusEdgeSet(
+                edges, model.val(blend_radius), True)
+            if not features.add(feature_input):
+                raise RuntimeError("Could not blend the butterfly reinforcement")
+        centers.append((seam, center_height))
+    if centers:
+        upper = thickness+sum(extra for extra in additions if extra > 0)
+        lower = sum(extra for extra in additions if extra < 0)
+        _cut_butterflies(model, centers, upper, lower-upper, body, outline, clearance)
+
+
 def _side_butterfly_pads(model, body, start, end, side):
     sections = panel_segments(S.CORNER_COLUMN_LENGTH,
                               S.ASSEMBLED_LENGTH-S.CORNER_COLUMN_LENGTH,
                               fractions=S.SIDE_PANEL_SECTION_FRACTIONS)
-    joints = tuple(section[1] for section in sections[:-1])
-    half_length = S.BUTTERFLY_LENGTH/2+S.BUTTERFLY_CLEARANCE+S.BUTTERFLY_MIN_WEB
-    half_width = S.BUTTERFLY_WIDTH/2+S.BUTTERFLY_CLEARANCE+S.BUTTERFLY_MIN_WEB
-    bottom = S.SIDE_BUTTERFLY_CENTER_HEIGHT-half_width
-    top = S.SIDE_BUTTERFLY_CENTER_HEIGHT+half_width
-    if bottom <= 0 or top >= S.DIVIDER_PANEL_MAIN_TOP_Z-S.FLOOR_THICKNESS:
-        raise ValueError("Butterfly reinforcement does not fit the sidewall height")
     extra = S.SIDE_BUTTERFLY_TOTAL_THICKNESS-S.PANEL_THICKNESS
-    if extra <= S.SIDE_BUTTERFLY_BLEND_RADIUS:
-        raise ValueError("Butterfly reinforcement is too thin for its blend")
-    centers = []
-    for joint in joints:
-        if abs(joint-start) < 1e-6:
-            seam, far = 0.0, half_length
-        elif abs(joint-end) < 1e-6:
-            seam, far = end-start, end-start-half_length
-        else:
-            continue
-        if min(seam, far) < -1e-6 or max(seam, far) > end-start+1e-6:
-            raise ValueError("Butterfly reinforcement exceeds its panel")
-        base_z = S.PANEL_THICKNESS if side == "near" else 0.0
-        pad_z = base_z-0.05 if side == "near" else base_z+0.05
-        pad_depth = extra+0.05 if side == "near" else -extra-0.05
-        patch = model.rect(min(seam, far), bottom, half_length, 2*half_width, pad_z)
-        model.extrude(patch, pad_depth, model.ops.JoinFeatureOperation)
-        edges = adsk.core.ObjectCollection.create()
-        for edge in body.edges:
-            p = edge.pointOnEdge
-            x, y, z = p.x*10, p.y*10, p.z*10
-            if (abs(z-base_z) < 0.002
-                    and min(seam, far)-0.002 <= x <= max(seam, far)+0.002
-                    and bottom-0.002 <= y <= top+0.002
-                    and (abs(x-far) < 0.002
-                         or abs(y-bottom) < 0.002 or abs(y-top) < 0.002)):
-                edges.add(edge)
-        if edges.count < 3:
-            raise RuntimeError(f"Expected butterfly pad blend edges; found {edges.count}")
-        features = model.root.features.filletFeatures
-        feature_input = features.createInput()
-        feature_input.edgeSetInputs.addConstantRadiusEdgeSet(
-            edges, model.val(S.SIDE_BUTTERFLY_BLEND_RADIUS), True)
-        if not features.add(feature_input):
-            raise RuntimeError("Could not blend the sidewall butterfly reinforcement")
-        centers.append((seam, S.SIDE_BUTTERFLY_CENTER_HEIGHT))
-    if centers:
-        outside = (S.SIDE_BUTTERFLY_TOTAL_THICKNESS
-                   if side == "near" else S.PANEL_THICKNESS)
-        _cut_butterflies(model, centers, outside,
-                         -S.SIDE_BUTTERFLY_TOTAL_THICKNESS, body)
+    _butterfly_pads(model, body, start, end, sections, S.PANEL_THICKNESS,
+                    (extra if side == "near" else -extra,),
+                    S.SIDE_BUTTERFLY_CENTER_HEIGHT, S.SIDE_BUTTERFLY_OUTLINE,
+                    S.SIDE_BUTTERFLY_CLEARANCE, S.SIDE_BUTTERFLY_MIN_WEB,
+                    S.SIDE_BUTTERFLY_BLEND_RADIUS)
 
 
 def _strap_patch(model, panel_start, strap_center, side):
@@ -811,6 +889,14 @@ def _divider_panel(model, start, end, divider_index, exploded):
             left_tongue, right_tongue, S.END_RECEIVER_LOCAL_THICKNESS,
         )
         _chamfer_finger_tips(model, body, tenons, S.DIVIDER_PANEL_THICKNESS)
+        sections = panel_segments(
+            panel_start, panel_end, fractions=S.DIVIDER_PANEL_SECTION_FRACTIONS)
+        extra = (S.DIVIDER_BUTTERFLY_TOTAL_THICKNESS-S.DIVIDER_PANEL_THICKNESS)/2
+        _butterfly_pads(
+            model, body, start, end, sections, S.DIVIDER_PANEL_THICKNESS,
+            (extra, -extra), S.DIVIDER_BUTTERFLY_CENTER_HEIGHT,
+            S.DIVIDER_BUTTERFLY_OUTLINE, S.DIVIDER_BUTTERFLY_CLEARANCE,
+            S.DIVIDER_BUTTERFLY_MIN_WEB, S.DIVIDER_BUTTERFLY_BLEND_RADIUS)
         circles = list(S.DIVIDER_CIRCLES)
         circles.extend(
             (S.ASSEMBLED_LENGTH-x, z, radius)

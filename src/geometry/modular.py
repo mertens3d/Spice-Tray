@@ -58,6 +58,17 @@ def foundation_profile(receiver_width, shoulder=S.FOUNDATION_SHOULDER_WIDTH,
     return (inner, shoulder_end, outer)
 
 
+def butterfly_pad_envelope(outline, clearance, web, end_radius, center_height):
+    length, width, _, _ = outline
+    if min(length, width, web, end_radius, center_height) <= 0 or clearance < 0:
+        raise ValueError("Invalid butterfly pad dimensions")
+    half_width = width/2+clearance+web
+    if end_radius >= half_width:
+        raise ValueError("Butterfly pad end radius is too large")
+    return (length/2+clearance+web+end_radius,
+            center_height-half_width, center_height+half_width)
+
+
 def butterfly_profile(length=S.BUTTERFLY_LENGTH, width=S.BUTTERFLY_WIDTH,
                       waist=S.BUTTERFLY_WAIST, radius=S.BUTTERFLY_CORNER_RADIUS,
                       clearance=0.0):

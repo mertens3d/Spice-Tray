@@ -80,10 +80,12 @@ class CornerEndGeometryTests(unittest.TestCase):
                               side_effect=lambda model, group, callback: callback()), \
                  patch.object(builders.modular, "_corner_column",
                               return_value=MagicMock()) as column, \
+                 patch.object(builders.modular, "_corner_cove") as cove, \
                  patch.object(builders.modular, "_cut_rectangles") as cut, \
                  patch.object(builders.layer, "transform"):
                 builders.columns(model)
             self.assertEqual(column.call_count, 2)
+            self.assertEqual(cove.call_count, 2)
             self.assertEqual([call.args[1] for call in column.call_args_list], [0, 0])
             self.assertEqual(cut.call_count, 2)
             self.assertEqual(model.rect.call_count, 2)
@@ -92,7 +94,41 @@ class CornerEndGeometryTests(unittest.TestCase):
             sys.modules.pop("src.assembly.modular", None)
             sys.modules.pop("src.assembly.layer", None)
 
-    def test_hardware_builds_four_keys_per_kind_and_hidden_coupons(self):
+    def test_corner_coves_revolve_matching_end_profile_above_floor(self):
+        adsk = types.ModuleType("adsk")
+        core = types.ModuleType("adsk.core")
+        fusion = types.ModuleType("adsk.fusion")
+        adsk.core, adsk.fusion = core, fusion
+        core.Point3D = types.SimpleNamespace(create=lambda x, y, z: (10*x, 10*y, 10*z))
+        core.ValueInput = types.SimpleNamespace(createByReal=lambda value: value)
+        with patch.dict(sys.modules, {"adsk": adsk, "adsk.core": core,
+                                      "adsk.fusion": fusion}):
+            modular = importlib.import_module("src.assembly.modular")
+            model = MagicMock()
+            sketch = model.wall_sketch.return_value
+            sketch.modelToSketchSpace.side_effect = lambda point: point
+            sketch.profiles.count = 1
+            lines = sketch.sketchCurves.sketchLines.addByTwoPoints
+            arc = sketch.sketchCurves.sketchArcs.addByThreePoints
+            modular._corner_cove(model, 0)
+            inner = s.END_PANEL_THICKNESS+s.FINGER_SLOT_CLEARANCE
+            shoulder = inner+s.END_FOUNDATION_SHOULDER_WIDTH
+            outer = shoulder+s.END_FOUNDATION_RADIUS
+            self.assertEqual(lines.call_args_list[0].args,
+                             ((inner, 14, 4), (inner, 14, 9)))
+            self.assertEqual(arc.call_args.args[0], (shoulder, 14, 9))
+            self.assertEqual(arc.call_args.args[2], (outer, 14, 4))
+            revolve = model.root.features.revolveFeatures.createInput.return_value
+            revolve.setAngleExtent.assert_called_with(False, math.pi/2)
+            modular._corner_cove(model, s.LAYER_WIDTH-s.CORNER_COLUMN_WIDTH)
+            revolve.setAngleExtent.assert_called_with(False, -math.pi/2)
+            with patch.object(s, "END_FOUNDATION_RADIUS", 4.0):
+                with self.assertRaisesRegex(ValueError, "matching side and end"):
+                    modular._corner_cove(model, 0)
+            sys.modules.pop("src.assembly.modular", None)
+            sys.modules.pop("src.assembly.layer", None)
+
+    def test_hardware_builds_all_keys_and_hidden_coupons(self):
         adsk = types.ModuleType("adsk")
         core = types.ModuleType("adsk.core")
         fusion = types.ModuleType("adsk.fusion")
@@ -101,20 +137,64 @@ class CornerEndGeometryTests(unittest.TestCase):
                                       "adsk.fusion": fusion}):
             builders = importlib.import_module("src.assembly.builders")
             model = MagicMock()
-            groups = [MagicMock(), MagicMock(), MagicMock()]
+            groups = [MagicMock(), MagicMock(), MagicMock(), MagicMock()]
+
+            def build_in_group(model, group, callback):
+                if group is groups[3]:
+                    self.assertTrue(group.isLightBulbOn)
+                return callback()
+
             with patch.object(builders, "_half_group", side_effect=groups), \
                  patch.object(builders, "_in_component",
-                              side_effect=lambda model, group, callback: callback()), \
+                              side_effect=build_in_group), \
                  patch.object(builders.modular, "_butterfly_key") as key, \
                  patch.object(builders.modular, "_rotation_x"), \
                  patch.object(builders, "_coupon_pair") as pair, \
-                 patch.object(builders, "_coupon_butterfly") as butterfly_coupon:
+                 patch.object(builders, "_coupon_butterfly") as butterfly_coupon, \
+                 patch.object(builders, "_coupon_wall_butterfly") as wall_coupon:
                 builders.hardware(model)
-            self.assertEqual(key.call_count, 8)
+            self.assertEqual(key.call_count, 14)
+            divider_calls = key.call_args_list[8:]
+            centers = builders.layer.interior_divider_centers()
+            joints = [section[1] for section in builders._divider_sections()[:-1]]
+            for call, (joint, center) in zip(
+                    divider_calls, ((joint, center) for joint in joints for center in centers)):
+                self.assertAlmostEqual(call.args[2], joint)
+                self.assertAlmostEqual(
+                    call.args[3], center+s.DIVIDER_BUTTERFLY_TOTAL_THICKNESS/2)
+                self.assertAlmostEqual(
+                    call.args[4], s.FLOOR_THICKNESS+s.DIVIDER_BUTTERFLY_CENTER_HEIGHT)
+                self.assertEqual(call.args[5], s.DIVIDER_BUTTERFLY_TOTAL_THICKNESS)
             self.assertEqual(pair.call_count, 3)
             butterfly_coupon.assert_called_once()
-            self.assertFalse(groups[2].isLightBulbOn)
+            self.assertEqual(wall_coupon.call_count, 2)
+            self.assertFalse(groups[3].isLightBulbOn)
             sys.modules.pop("src.assembly.builders", None)
+            sys.modules.pop("src.assembly.modular", None)
+            sys.modules.pop("src.assembly.layer", None)
+
+    def test_divider_reinforcements_are_symmetric_and_use_divider_joints(self):
+        adsk = types.ModuleType("adsk")
+        core = types.ModuleType("adsk.core")
+        fusion = types.ModuleType("adsk.fusion")
+        adsk.core, adsk.fusion = core, fusion
+        with patch.dict(sys.modules, {"adsk": adsk, "adsk.core": core,
+                                      "adsk.fusion": fusion}):
+            modular = importlib.import_module("src.assembly.modular")
+            model, body = MagicMock(), MagicMock()
+            start = s.HALF_END_WALL+s.END_RECEIVER_LOCAL_THICKNESS
+            sections = modular.panel_segments(
+                start, s.ASSEMBLED_LENGTH-start, fractions=s.DIVIDER_PANEL_SECTION_FRACTIONS)
+            with patch.object(modular, "_panel_occurrence",
+                              side_effect=lambda *args: args[-1]()), \
+                 patch.object(modular, "_rotation_x"), \
+                 patch.object(modular, "_new_longitudinal_panel_body", return_value=body), \
+                 patch.object(modular, "_chamfer_finger_tips"), \
+                 patch.object(modular, "_butterfly_pads") as pads:
+                modular._divider_panel(model, *sections[0], 0, False)
+            self.assertEqual(pads.call_args.args[4], sections)
+            self.assertEqual(pads.call_args.args[6], (0.5, -0.5))
+            self.assertEqual(pads.call_args.args[8], s.DIVIDER_BUTTERFLY_OUTLINE)
             sys.modules.pop("src.assembly.modular", None)
             sys.modules.pop("src.assembly.layer", None)
 

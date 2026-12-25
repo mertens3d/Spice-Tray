@@ -2,6 +2,7 @@ import unittest
 
 from src import config as s
 from src.geometry.modular import (
+    butterfly_pad_envelope,
     butterfly_profile,
     finger_tenons,
     fits_bed,
@@ -69,6 +70,25 @@ class ModularGeometryTests(unittest.TestCase):
         self.assertAlmostEqual(shoulder-inner, 1.2)
         self.assertAlmostEqual(outer-shoulder, 5)
         self.assertAlmostEqual(2*outer, 15.2)
+
+    def test_butterfly_pads_clear_foundations_and_retain_nominal_web(self):
+        for kind in ("SIDE", "DIVIDER"):
+            outline = getattr(s, kind+"_BUTTERFLY_OUTLINE")
+            clearance = getattr(s, kind+"_BUTTERFLY_CLEARANCE")
+            web = getattr(s, kind+"_BUTTERFLY_MIN_WEB")
+            center = getattr(s, kind+"_BUTTERFLY_CENTER_HEIGHT")
+            length, bottom, top = butterfly_pad_envelope(
+                outline, clearance, web, s.BUTTERFLY_PAD_END_RADIUS, center)
+            self.assertGreaterEqual(length-s.BUTTERFLY_PAD_END_RADIUS,
+                                    outline[0]/2+clearance+web)
+            self.assertGreaterEqual(center-bottom, outline[1]/2+clearance+web)
+            self.assertGreater(s.FLOOR_THICKNESS+bottom,
+                               s.FLOOR_THICKNESS+s.FOUNDATION_RADIUS)
+            if kind == "DIVIDER":
+                self.assertGreater(
+                    s.FLOOR_THICKNESS+bottom-s.DIVIDER_BUTTERFLY_BLEND_RADIUS,
+                    s.FLOOR_THICKNESS+s.FOUNDATION_RADIUS)
+            self.assertLess(s.FLOOR_THICKNESS+top, s.DIVIDER_PANEL_MAIN_TOP_Z)
 
     def test_voronoi_openings_are_bounded_and_reproducible(self):
         bounds = (12.0, 8.0, 100.0, 30.0)
@@ -142,7 +162,7 @@ class ModularGeometryTests(unittest.TestCase):
         ))
         summary = static_clearance_summary()
         self.assertAlmostEqual(summary["tote_width_interference"], 6.35)
-        self.assertAlmostEqual(summary["tote_width_interference_with_side_pads"], 10.35)
+        self.assertAlmostEqual(summary["tote_width_interference_with_side_pads"], 8.35)
         self.assertAlmostEqual(
             summary["square_bottle_divider_foundation_plan_overlap"], 0.89375)
         self.assertAlmostEqual(summary["tote_lid_clearance"], 6.9166, places=3)

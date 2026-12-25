@@ -52,6 +52,7 @@ def columns(model):
             feature = modular._corner_column(
                 model, 0, y, model.ops.NewBodyFeatureOperation)
             body = feature.bodies.item(0)
+            modular._corner_cove(model, y)
             rectangles = [
                 rect for rect in modular._corner_receiver_rectangles()
                 if rect[1] < y+S.CORNER_COLUMN_WIDTH and rect[1]+rect[3] > y
@@ -175,6 +176,30 @@ def _coupon_butterfly(model, x):
                            x+12, y+35, 0, S.FLOOR_THICKNESS)
 
 
+def _coupon_wall_butterfly(model, name, x, thickness, additions, center_height,
+                           outline, clearance, web, blend_radius):
+    y = S.LAYER_WIDTH+20
+    sections = ((0, 20), (20, 40))
+
+    def panel(start, end):
+        blank = model.rect(0, 0, end-start,
+                           S.DIVIDER_PANEL_MAIN_TOP_Z-S.FLOOR_THICKNESS, 0)
+        body = model.extrude(blank, thickness,
+                             model.ops.NewBodyFeatureOperation).bodies.item(0)
+        modular._butterfly_pads(model, body, start, end, sections, thickness,
+                                additions, center_height, outline, clearance,
+                                web, blend_radius)
+
+    for index, (start, end) in enumerate(sections):
+        modular._panel_occurrence(
+            model, f"{name} coupon panel {index+1}", x+start, y, 0, None,
+            lambda start=start, end=end: panel(start, end))
+    lower = sum(extra for extra in additions if extra < 0)
+    total = thickness+sum(abs(extra) for extra in additions)
+    modular._butterfly_key(model, f"{name} coupon key", x+20, y+center_height,
+                           lower, total, outline=outline)
+
+
 def hardware(model):
     floor_keys = _half_group(model, names.FLOOR_BUTTERFLY_KEYS)
 
@@ -199,11 +224,28 @@ def hardware(model):
                     joint, y,
                     S.FLOOR_THICKNESS+S.SIDE_BUTTERFLY_CENTER_HEIGHT
                     +(8 if S.SHOW_EXPLODED else 0),
-                    S.SIDE_BUTTERFLY_TOTAL_THICKNESS, modular._rotation_x(math.pi/2))
+                    S.SIDE_BUTTERFLY_TOTAL_THICKNESS, modular._rotation_x(math.pi/2),
+                    S.SIDE_BUTTERFLY_OUTLINE)
 
     _in_component(model, side_keys, build_side_keys)
+    divider_keys = _half_group(model, names.DIVIDER_BUTTERFLY_KEYS)
+
+    def build_divider_keys():
+        for joint_index, (_, joint) in enumerate(_divider_sections()[:-1], 1):
+            for index, center in enumerate(layer.interior_divider_centers(), 1):
+                y = center+S.DIVIDER_BUTTERFLY_TOTAL_THICKNESS/2
+                if S.SHOW_EXPLODED:
+                    y += 6 if (index-1) % 2 == 0 else -6
+                modular._butterfly_key(
+                    model, f"Swim lane butterfly key {joint_index}-{index}",
+                    joint, y, S.FLOOR_THICKNESS+S.DIVIDER_BUTTERFLY_CENTER_HEIGHT
+                    +(8 if S.SHOW_EXPLODED else 0),
+                    S.DIVIDER_BUTTERFLY_TOTAL_THICKNESS,
+                    modular._rotation_x(math.pi/2), S.DIVIDER_BUTTERFLY_OUTLINE)
+
+    _in_component(model, divider_keys, build_divider_keys)
     coupons = _half_group(model, names.JOINT_TEST_COUPONS)
-    coupons.isLightBulbOn = False
+    coupons.isLightBulbOn = True
 
     def build_coupons():
         _coupon_pair(model, "Finger coupon", 0, S.PANEL_THICKNESS,
@@ -215,8 +257,21 @@ def hardware(model):
                      S.CORNER_KEY_SIZE, S.FLOOR_THICKNESS, S.CORNER_KEY_CLEARANCE,
                      S.CORNER_KEY_DEPTH+S.CORNER_KEY_CLEARANCE, S.CORNER_KEY_DEPTH)
         _coupon_butterfly(model, 96)
+        _coupon_wall_butterfly(
+            model, "Sidewall butterfly", 128, S.PANEL_THICKNESS,
+            (S.SIDE_BUTTERFLY_TOTAL_THICKNESS-S.PANEL_THICKNESS,),
+            S.SIDE_BUTTERFLY_CENTER_HEIGHT, S.SIDE_BUTTERFLY_OUTLINE,
+            S.SIDE_BUTTERFLY_CLEARANCE, S.SIDE_BUTTERFLY_MIN_WEB,
+            S.SIDE_BUTTERFLY_BLEND_RADIUS)
+        extra = (S.DIVIDER_BUTTERFLY_TOTAL_THICKNESS-S.DIVIDER_PANEL_THICKNESS)/2
+        _coupon_wall_butterfly(
+            model, "Swim lane butterfly", 180, S.DIVIDER_PANEL_THICKNESS,
+            (extra, -extra), S.DIVIDER_BUTTERFLY_CENTER_HEIGHT,
+            S.DIVIDER_BUTTERFLY_OUTLINE, S.DIVIDER_BUTTERFLY_CLEARANCE,
+            S.DIVIDER_BUTTERFLY_MIN_WEB, S.DIVIDER_BUTTERFLY_BLEND_RADIUS)
 
     _in_component(model, coupons, build_coupons)
+    coupons.isLightBulbOn = False
 
 
 BUILDERS = {

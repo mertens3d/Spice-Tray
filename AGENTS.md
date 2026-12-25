@@ -1,7 +1,7 @@
 # SpiceTray Agent Guide
 
 ## Purpose and scope
-This directory contains the active SpiceTray Fusion 360 Python script. V15 is an
+This directory contains the active SpiceTray Fusion 360 Python script. V15.1 is an
 unvalidated selective-rebuild candidate. Do not modify
 `scripts/WoodSpiceTray` or `scripts/SpiceTray_old`.
 
@@ -72,7 +72,7 @@ Handoffs summarize changes and validation; they must not contain unique design r
 - Rebuilding is strictly selective by default; do not generate or hide unselected groups.
 - Each printable panel is intended to be its own Fusion component; the two base halves reuse one
   identical component with the second occurrence rotated 180 degrees.
-- Keep V13.6 `4097024`, V14.0 `dc3f4f5` and V14.2 `b68a6ea` recoverable.
+- Keep V13.6 `4097024`, V14.0 `dc3f4f5`, V14.2 `b68a6ea` and V15 `d9d366a` recoverable.
 - Corner columns are separate printed parts, not fused to the floor. Their keyed feet,
   reduced curved interiors and matching floor sockets need Fusion validation.
 - Wall lightening is disabled; functional strap slots and the floor lattice remain.
@@ -94,6 +94,8 @@ Handoffs summarize changes and validation; they must not contain unique design r
   physical validation remain pending. Load-bearing stacking interfaces remain deferred.
 - The approved 15.2 mm foundation uses 1.2 mm shoulders and R5 with a sharp shoulder/arc
   junction; do not silently substitute a tangent blend or alter the overall width.
+- Corner coves belong to the separate columns and require matching side/end foundation
+  profiles in the current revolution implementation; do not silently overlap floor coves.
 
 ## Validation
 - Compile all Python modules.

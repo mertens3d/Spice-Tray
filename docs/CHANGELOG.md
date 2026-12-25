@@ -1,5 +1,18 @@
 # SpiceTray Changelog
 
+## V15.1 — unvalidated joint and cove candidate
+- Preserved V15 as `d9d366a` and archived its design state.
+- Reduced side pads to 4 mm total, added symmetric 3.5 mm divider pads and six divider
+  keys, application-specific butterfly parameters, and wall-joint coupons.
+- Added revolved column-owned corner coves and separate end-cove parameters. The current
+  corner requires matching side and end profiles; unequal settings are explicitly rejected.
+- Retained the diamond floor and recorded the Voronoi floor as a future experiment.
+- 28 focused Python/mocked tests and compilation passed. V15.1 Fusion, mating, assembly,
+  slicing and physical fit are pending.
+- A Fusion all-groups run completed all builders except Joining Hardware, which failed
+  on a wall coupon's pad-blend edges. Moved coupon-group hiding until after construction;
+  the fix and the user's reported model-visibility issue require Fusion verification.
+
 ## V15 — unvalidated joint refinement candidate
 - Preserved V14.2 at `b68a6ea` and archived its design state.
 - Added shared rounded butterfly keys and mortises, centered seam-avoiding finger patterns,
