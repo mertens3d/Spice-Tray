@@ -1,5 +1,20 @@
 # SpiceTray Changelog
 
+## V15 — unvalidated joint refinement candidate
+- Preserved V14.2 at `b68a6ea` and archived its design state.
+- Added shared rounded butterfly keys and mortises, centered seam-avoiding finger patterns,
+  tip chamfers, foundation shoulders, receiver blends and revised strap/swoop integration.
+- Added muted group appearances and separately selectable clearance coupons under Joining
+  Hardware; coupons are hidden initially. Appearance failures are reported without deleting
+  generated groups.
+- The 15.2 mm foundation has the user-approved sharp shoulder/arc junction. Static warnings
+  identify assumed square-bottle plan overlap and tote width excess with side pads.
+- 24 focused Python/mocked tests and compilation passed. Full discovery had two
+  pre-existing legacy wall-pattern errors. V15 clearance, printability, assembly and
+  physical testing remain outstanding.
+- A hardware-only Fusion build failed on a two-body finger coupon insert. Changed the
+  rectangular inserts to cut from one solid blank; the fix awaits Fusion verification.
+
 ## V13 - 2026-12-23
 - Initialized Git metadata in the active project and committed the V12 baseline.
 - Established V13 settings for 340.65 mm length, 222.25 mm width, 3 mm walls, and 15 mm

@@ -14,5 +14,8 @@ GROUPS = (FLOOR, COLUMNS, SIDEWALLS, END_WALLS, DIVIDERS, BRIDGES,
           HARDWARE, BOTTLES, TOTE)
 PRIMARY = "Primary"
 MIRRORED = "Mirrored"
+FLOOR_BUTTERFLY_KEYS = "Floor Butterfly Keys"
+SIDEWALL_BUTTERFLY_KEYS = "Sidewall Butterfly Keys"
+JOINT_TEST_COUPONS = "Joint Fit Coupons"
 OWNER = "SpiceTray"
 OWNER_ATTRIBUTE = "GeneratedGroup"

@@ -61,7 +61,7 @@ def remove_affected_joints(root, occurrence):
 
 
 def run(model, requested, builders, include_dependencies=False,
-        validate_interfaces=False):
+        validate_interfaces=False, appearance_applier=None):
     selected = selection(requested, include_dependencies)
     completed, failed, unresolved = [], {}, []
     tracker = model.tracker
@@ -87,6 +87,12 @@ def run(model, requested, builders, include_dependencies=False,
             builders[name](model)
             if tracker.cancelled:
                 raise RuntimeError("Rebuild cancelled by user.")
+            if appearance_applier:
+                try:
+                    appearance_applier(model, name)
+                except Exception as exc:
+                    tracker.log.exception(name, "Apply appearance", exc)
+                    unresolved.append(f"{name} appearance: {exc}")
             model.root = root
             model.app.activeViewport.fit()
             model.app.activeViewport.refresh()

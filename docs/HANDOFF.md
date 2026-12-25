@@ -1,56 +1,53 @@
-# SpiceTray V14.2 — selective rebuild handoff
+# SpiceTray V15 handoff
 
 ## Status
 
-V13.6 is preserved in commit `4097024`, and the preceding V14.0 work is preserved in
-`dc3f4f5`. V14.2 is a partially validated implementation candidate, not print-ready. The user
-selected separately printed corner columns rather than columns fused to the floor.
+V15 is an uncommitted review candidate. V14.2 is recoverable at `b68a6ea`; its design
+state is archived in `docs/versions/V14.2.md`. See `docs/DESIGN_STATE.md` for current
+parameters and geometry rules. Do not treat this candidate as print-ready.
 
-## Implementation
+The independent selective-rebuild architecture remains in place. Builders now include
+rounded floor and sidewall butterfly keys, centered finger patterns, foundation shoulders,
+end-receiver corner rounding, strap/swoop changes, appearances and representative joint
+coupons. `Joining Hardware` contains separate floor and side key groups and a hidden
+`Joint Fit Coupons` subgroup. Each coupon piece is a separate component; these are
+clearance samples, not exact reproductions, and omit finger-tip chamfers.
 
-The script operates on the active design and presents group selection, select/deselect-all,
-optional direct dependencies and an unimplemented interface-validation option. The user
-manages component visibility manually in Fusion. The nine fixed groups, ownership markers and subgroup names are in
-`src/assembly/names.py`; builders are in `src/assembly/builders.py`, replacement logic in
-`src/assembly/rebuild.py`, and the command dialog in `src/utils/rebuild_dialog.py`.
-The floor is no longer fused to the separately generated column bodies. Side and divider
-center segments are grouped under `Center Bridging Panels`; bottles and tote have their own
-top-level groups. Decorative wall cuts are disabled, while strap cuts and the floor lattice
-remain. Progress uses Fusion's documented opaque native dialog and recenters after groups.
+The approved 15.2 mm divider foundation retains R5 and a 1.2 mm horizontal shoulder;
+its shoulder-to-radius junction is sharp rather than tangent. Exterior finger slots
+are open at the exterior edge. Slot and pad topology must be inspected in Fusion.
 
-Only SpiceTray-owned matching groups with a single occurrence can be replaced. The replacement
-is destructive: the existing group is deleted before construction, so a failed build may
-leave it absent. Root-level affected regular/as-built joints are removed and reported, but
-not recreated. Nested joints, rigid groups, external references and timeline effects have
-not been handled or verified; do not test in a valuable design. Interface validation and
-joining hardware are not implemented. Column bodies are still housed together rather than
-being independently exportable components.
+## Evidence and risks
 
-Sidewalls and dividers share true-arc swoops and flat low center bridges, with full-height
-strap regions; the user reports the longitudinal walls look good in Fusion. Corner columns
-now have curved interior cutbacks and keyed feet, seam posts are removed, and endwall grooves
-are backed and extend to the bottom. Rebuild `Floor`, `Corner Columns`, and `End Walls`
-together to inspect the new interfaces. These changes have not been run in Fusion. Check
-especially for interference with the R5 foundations, receiver mating and tenon seating.
-Stacking supports and fully verified flush undersides remain outstanding. Stacked generation
-is not wired into the new entry point.
+- 24 focused pure-Python and mocked geometry/rebuild tests passed; compilation and
+  Pylance syntax checks passed for the principal changed geometry modules.
+- Full discovery ran 36 tests with two pre-existing legacy wall-pattern errors caused by
+  V14-era dimensions; 34 passed. Wall lightening is disabled in this candidate.
+- A Joining Hardware-only Fusion rebuild generated the eight keys, then failed because the
+  finger coupon insert contained two bodies. The group was not completed. The insert now
+  uses a single blank with cuts instead of joining a peg to a plate; retry in Fusion.
+  Coupon construction after this change, mating, opacity and physical fit remain unverified.
+- Static assumptions indicate 0.894 mm plan overlap between a centered 41.275 mm square
+  bottle and each adjacent divider foundation, and 10.35 mm total width excess against
+  the assumed 215.9 mm tote with side pads (6.35 mm without pads). Actual tote and bottle
+  measurements are needed. Neither result is a 3D collision simulation.
+- The 170.325 x 222.25 mm base half exceeds the assumed 220 mm bed along one axis; brim
+  and non-axis-aligned placement are not evaluated.
+- Remaining checks include half symmetry, floor seam and wall key mortises, minimum
+  surrounding web after fillets, finger/slot alignment and underside flushness, exterior
+  edge-open slots, foundation transitions at corners, endwall/divider insertion and
+  remaining material, bottle orientation, tote clearance, strap loading, and assembly
+  order. Stacking interfaces remain outstanding.
+- Root-level affected Fusion joints are removed and reported; joints are not generated.
+  Interface validation is still unimplemented. Failed replacement is not transactional;
+  use a disposable design, not one with valuable external references.
 
-## Validation
+## Next manual review
 
-- Four focused pure-Python selection/replacement tests pass using Fusion's bundled Python.
-- `compileall` succeeds. Pylance syntax checks passed for the new orchestration modules.
-- Baseline full suite: 21 tests, two pre-existing errors in legacy wall-pattern validation
-  because V14 dimensions violate its protected field; the other 19 passed.
-- A first all-groups build in the manually cleared active design reported completion in
-  Fusion. The user reports selective and repeated rebuilds appear to work. The hardware
-  group is empty. Detailed visibility, joint, collision, slicer and physical tests remain.
-- The attempted automatic dialog reopening failed in Fusion and was removed. Restart the
-  script manually for each rebuild.
-- Eighteen focused geometry, mocked sketch, divider and selective-rebuild tests pass. These
-  do not prove Fusion sketch creation, mating or physical function.
-- Nominal base half exceeds a 220 mm printer bed by 2.25 mm; the tray exceeds the assumed
-  tote width by 6.35 mm. Measure actual equipment and tote before design approval.
-
-Next: inspect the rebuilt corners, floor, endwall interfaces and Fusion timeline effects.
-Do not claim successful
-assembly, printability or physical fit on the basis of mocked tests.
+Run Fusion in a disposable active design. Rebuild related groups together when inspecting
+their mating interfaces: floor and joining hardware first, then sidewalls and bridges,
+then columns, endwalls and divider panels. Check for failures in each component and inspect
+sections for actual geometry. Turn on the hidden coupon group and export each coupon
+component for calibration before any full-size print. Rebuild individual groups repeatedly
+to verify unchanged groups remain unchanged. Preserve errors and `logs/SpiceTray.log`
+for diagnosis.

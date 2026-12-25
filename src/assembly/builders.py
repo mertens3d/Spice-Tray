@@ -123,9 +123,100 @@ def bridges(model):
         modular._divider_panel(model, *divider, index, S.SHOW_EXPLODED)
 
 
+def _coupon_pair(model, name, x, slot_width, slot_length, depth, clearance,
+                 socket_depth=None, insert_depth=None):
+    y = S.LAYER_WIDTH+20
+
+    def receiver():
+        sketch = model.rect(0, 0, 24, 20, 0)
+        body = model.extrude(sketch, depth,
+                             model.ops.NewBodyFeatureOperation).bodies.item(0)
+        modular._cut_rectangles(
+            model, [((24-slot_length-2*clearance)/2,
+                     (20-slot_width-2*clearance)/2,
+                     slot_length+2*clearance, slot_width+2*clearance)],
+            -(socket_depth if socket_depth is not None else depth),
+            [body], sketch_z=depth)
+
+    def peg():
+        plate_width = max(10, slot_length+2)
+        plate_height = max(8, slot_width+2)
+        height = insert_depth if insert_depth is not None else depth
+        top = 2+height
+        blank = model.rect(0, 0, plate_width, plate_height, 0)
+        body = model.extrude(
+            blank, top, model.ops.NewBodyFeatureOperation).bodies.item(0)
+        cuts = (
+            (-1, -1, 2, plate_height+2),
+            (1+slot_length, -1, plate_width-slot_length, plate_height+2),
+            (1, -1, slot_length, 2),
+            (1, 1+slot_width, slot_length, plate_height-slot_width),
+        )
+        for rectangle in cuts:
+            modular._cut_rectangles(model, [rectangle], -height, [body], sketch_z=top)
+
+    modular._panel_occurrence(model, name+" receiver", x, y, 0, None, receiver)
+    modular._panel_occurrence(model, name+" insert", x, y+25, 0, None, peg)
+
+
+def _coupon_butterfly(model, x):
+    y = S.LAYER_WIDTH+20
+
+    def receiver():
+        sketch = model.rect(0, 0, 24, 20, 0)
+        body = model.extrude(sketch, S.FLOOR_THICKNESS,
+                             model.ops.NewBodyFeatureOperation).bodies.item(0)
+        modular._cut_butterflies(model, [(12, 10)], S.FLOOR_THICKNESS,
+                                -S.FLOOR_THICKNESS, body)
+
+    modular._panel_occurrence(model, "Butterfly coupon receiver",
+                              x, y, 0, None, receiver)
+    modular._butterfly_key(model, "Butterfly coupon insert",
+                           x+12, y+35, 0, S.FLOOR_THICKNESS)
+
+
 def hardware(model):
-    # Hardware remains deferred; the group is present for the assembly hierarchy.
-    return
+    floor_keys = _half_group(model, names.FLOOR_BUTTERFLY_KEYS)
+
+    def build_floor_keys():
+        for index, y in enumerate(layer.swim_lane_centers(), 1):
+            modular._butterfly_key(
+                model, f"Floor butterfly key {index}", S.HALF_LENGTH, y,
+                8 if S.SHOW_EXPLODED else 0, S.FLOOR_THICKNESS)
+
+    _in_component(model, floor_keys, build_floor_keys)
+    side_keys = _half_group(model, names.SIDEWALL_BUTTERFLY_KEYS)
+
+    def build_side_keys():
+        for joint_index, (_, joint) in enumerate(_side_sections()[:-1], 1):
+            for side in ("near", "far"):
+                y = (S.PANEL_THICKNESS if side == "near" else
+                     S.LAYER_WIDTH+S.SIDE_BUTTERFLY_TOTAL_THICKNESS-S.PANEL_THICKNESS)
+                if S.SHOW_EXPLODED:
+                    y += -8 if side == "near" else 8
+                modular._butterfly_key(
+                    model, f"Side butterfly key {joint_index} {side}",
+                    joint, y,
+                    S.FLOOR_THICKNESS+S.SIDE_BUTTERFLY_CENTER_HEIGHT
+                    +(8 if S.SHOW_EXPLODED else 0),
+                    S.SIDE_BUTTERFLY_TOTAL_THICKNESS, modular._rotation_x(math.pi/2))
+
+    _in_component(model, side_keys, build_side_keys)
+    coupons = _half_group(model, names.JOINT_TEST_COUPONS)
+    coupons.isLightBulbOn = False
+
+    def build_coupons():
+        _coupon_pair(model, "Finger coupon", 0, S.PANEL_THICKNESS,
+                     S.PANEL_FINGER_WIDTH, S.PANEL_FINGER_DEPTH,
+                     S.FINGER_SLOT_CLEARANCE)
+        _coupon_pair(model, "Sliding coupon", 32, S.DIVIDER_PANEL_THICKNESS,
+                     12, 4, S.DIVIDER_RECEIVER_CLEARANCE_PER_SIDE)
+        _coupon_pair(model, "Corner coupon", 64, S.CORNER_KEY_SIZE,
+                     S.CORNER_KEY_SIZE, S.FLOOR_THICKNESS, S.CORNER_KEY_CLEARANCE,
+                     S.CORNER_KEY_DEPTH+S.CORNER_KEY_CLEARANCE, S.CORNER_KEY_DEPTH)
+        _coupon_butterfly(model, 96)
+
+    _in_component(model, coupons, build_coupons)
 
 
 BUILDERS = {

@@ -111,6 +111,17 @@ class SelectiveRebuildTests(unittest.TestCase):
         self.assertTrue(existing.isValid)
         self.assertEqual(self.calls, [])
 
+    def test_appearance_failure_does_not_remove_built_geometry(self):
+        def fail_appearance(model, group):
+            raise AttributeError("Appearance API unavailable")
+        completed, failed, unresolved, _ = rebuild.run(
+            self.model, (names.SIDEWALLS,), self.builders,
+            appearance_applier=fail_appearance)
+        self.assertEqual(completed, [names.SIDEWALLS])
+        self.assertFalse(failed)
+        self.assertIsNotNone(rebuild.find_group(self.root, names.SIDEWALLS))
+        self.assertIn("Appearance API unavailable", unresolved[0])
+
     def test_only_joints_touching_replaced_group_are_removed(self):
         rebuild.run(self.model, (names.FLOOR, names.SIDEWALLS, names.BOTTLES),
                     self.builders)

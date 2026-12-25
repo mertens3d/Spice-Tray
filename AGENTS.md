@@ -1,7 +1,7 @@
 # SpiceTray Agent Guide
 
 ## Purpose and scope
-This directory contains the active SpiceTray Fusion 360 Python script. V14.2 is an
+This directory contains the active SpiceTray Fusion 360 Python script. V15 is an
 unvalidated selective-rebuild candidate. Do not modify
 `scripts/WoodSpiceTray` or `scripts/SpiceTray_old`.
 
@@ -26,6 +26,8 @@ Handoffs summarize changes and validation; they must not contain unique design r
 - `src/assembly/modular.py` contains inherited base and panel geometry.
 - `src/assembly/names.py` defines the fixed group names; `builders.py` builds one group at a
   time; `rebuild.py` handles selection, ownership, replacement and affected root joints.
+- `src/assembly/appearances.py` centralizes group appearances; failed appearance application
+  is reported without deleting successfully generated geometry.
 - `src/utils/rebuild_dialog.py` opens the selection command in the active design. Restart the
   script manually for each rebuild.
 - `src/geometry/` contains lattice, wall-pattern, joint, and profile rules.
@@ -50,7 +52,7 @@ Handoffs summarize changes and validation; they must not contain unique design r
 - `wall_sketch` and `wall_cut` depend on construction-plane normals; keep normal signs explicit.
 - Keep sketches visible only for diagnostics; `extrude` hides successful sketches.
 - Fusion requires all sketch profiles to close. Avoid coincident/crossing profiles in a feature.
-- Avoid heat-set or bonded fasteners; final connection hardware remains mechanical and reversible.
+- The V15 finger, corner and butterfly connections are intended for adhesive retention.
 
 ## Geometry workflow
 1. Update `src/config.py` dimensions and validation.
@@ -70,7 +72,7 @@ Handoffs summarize changes and validation; they must not contain unique design r
 - Rebuilding is strictly selective by default; do not generate or hide unselected groups.
 - Each printable panel is intended to be its own Fusion component; the two base halves reuse one
   identical component with the second occurrence rotated 180 degrees.
-- Keep V13.6 `4097024` and V14.0 `dc3f4f5` recoverable; never rewrite them.
+- Keep V13.6 `4097024`, V14.0 `dc3f4f5` and V14.2 `b68a6ea` recoverable.
 - Corner columns are separate printed parts, not fused to the floor. Their keyed feet,
   reduced curved interiors and matching floor sockets need Fusion validation.
 - Wall lightening is disabled; functional strap slots and the floor lattice remain.
@@ -88,8 +90,10 @@ Handoffs summarize changes and validation; they must not contain unique design r
 - Do not change the 222.25 mm overall width until the tote's usable width is measured.
 - The base half currently exceeds the nominal 220 mm printer bed by 2.25 mm in one axis.
 - Bottle visualization is optional and must not change solid geometry.
-- Butterfly keys and load-bearing stacking interfaces remain optional/deferred; a vertical
-  pitch calculation is not evidence that stacking geometry is validated.
+- Butterfly keys and clearance coupons are generated under Joining Hardware; Fusion and
+  physical validation remain pending. Load-bearing stacking interfaces remain deferred.
+- The approved 15.2 mm foundation uses 1.2 mm shoulders and R5 with a sharp shoulder/arc
+  junction; do not silently substitute a tangent blend or alter the overall width.
 
 ## Validation
 - Compile all Python modules.

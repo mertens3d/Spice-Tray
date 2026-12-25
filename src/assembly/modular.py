@@ -7,9 +7,11 @@ import adsk.core
 from .. import config as S
 from ..geometry import lattice
 from ..geometry.modular import (
+    butterfly_profile,
     corner_column_geometry,
     corner_key_rectangles,
     finger_tenons,
+    foundation_profile,
     longitudinal_profile,
     panel_segments,
     static_clearance_summary,
@@ -63,10 +65,34 @@ def _cut_rectangles(model, rectangles, depth, participant, sketch_z=0):
     model.extrude(sketch, depth, model.ops.CutFeatureOperation, participant)
 
 
+def _draw_butterfly(model, sketch, center_x, center_y, clearance=0.0):
+    lines = sketch.sketchCurves.sketchLines
+    arcs = sketch.sketchCurves.sketchArcs
+
+    def point(pair):
+        return model.point(center_x+pair[0], center_y+pair[1])
+
+    for start, middle, end in butterfly_profile(clearance=clearance):
+        if middle is None:
+            lines.addByTwoPoints(point(start), point(end))
+        else:
+            arcs.addByThreePoints(point(start), point(middle), point(end))
+
+
+def _cut_butterflies(model, centers, sketch_z, depth, body):
+    if not centers:
+        return
+    sketch = model.root.sketches.add(
+        model.plane(model.root.xYConstructionPlane, sketch_z))
+    for x, y in centers:
+        _draw_butterfly(model, sketch, x, y, S.BUTTERFLY_CLEARANCE)
+    model.extrude(sketch, depth, model.ops.CutFeatureOperation, [body])
+
+
 def _global_finger_slots(segments, world_start=0, mapping=None):
     intervals = []
     for start, end in segments:
-        for left, right in finger_tenons(end-start):
+        for left, right in finger_tenons(end-start, seam=S.HALF_LENGTH-start):
             intervals.append((world_start+start+left, world_start+start+right))
     if mapping is not None:
         intervals = [(mapping-right, mapping-left) for left, right in intervals]
@@ -132,8 +158,11 @@ def _base_slots(model, body):
             right-left+2*S.FINGER_SLOT_CLEARANCE,
         ))
 
+    unique_rectangles = list(dict.fromkeys(
+        tuple(round(value, 8) for value in rect) for rect in local_rectangles
+    ))
     _cut_rectangles(
-        model, local_rectangles, -S.FLOOR_THICKNESS, [body],
+        model, unique_rectangles, -S.FLOOR_THICKNESS, [body],
         sketch_z=S.FLOOR_THICKNESS,
     )
 
@@ -187,6 +216,42 @@ def _corner_column(model, x, y, operation=None):
     return model.extrude(sketch, S.CORNER_COLUMN_HEIGHT, operation)
 
 
+def _foundation(model, axis, start, end, center, receiver_width, sides):
+    inner, shoulder, outer = foundation_profile(receiver_width)
+    if start >= end or not sides or any(side not in (-1, 1) for side in sides):
+        raise ValueError("Invalid foundation span or side")
+    sketch = model.wall_sketch(axis, start)
+    lines = sketch.sketchCurves.sketchLines
+    arcs = sketch.sketchCurves.sketchArcs
+    z0 = S.FLOOR_THICKNESS
+    z1 = z0+S.FOUNDATION_RADIUS
+
+    def point(offset, z):
+        xyz = ((start, center+offset, z) if axis == "X"
+               else (center+offset, start, z))
+        return sketch.modelToSketchSpace(adsk.core.Point3D.create(*(n/10 for n in xyz)))
+
+    for side in sides:
+        a = point(side*inner, z0-0.05)
+        b = point(side*inner, z1)
+        c = point(side*shoulder, z1)
+        mid = point(side*(outer-S.FOUNDATION_RADIUS/math.sqrt(2)),
+                    z1-S.FOUNDATION_RADIUS/math.sqrt(2))
+        d = point(side*outer, z0)
+        e = point(side*outer, z0-0.05)
+        lines.addByTwoPoints(a, b)
+        lines.addByTwoPoints(b, c)
+        arcs.addByThreePoints(c, mid, d)
+        lines.addByTwoPoints(d, e)
+        lines.addByTwoPoints(e, a)
+    normal = adsk.core.Vector3D.create(0, 0, 1)
+    normal.transformBy(sketch.transform)
+    direction = normal.x if axis == "X" else normal.y
+    if abs(direction) < 1e-9:
+        raise RuntimeError("Foundation sketch plane has an invalid normal")
+    model.extrude(sketch, (end-start)/direction, model.ops.JoinFeatureOperation)
+
+
 def _build_base(model):
     component = _component(model.root, "V14 base half")
     root = model.root
@@ -195,23 +260,52 @@ def _build_base(model):
         legacy.perimeter_base(model)
         body = model.root.bRepBodies.item(0)
         for center_y in legacy.interior_divider_centers():
-            base_width = (S.INTERIOR_DIVIDER_THICKNESS
-                          + 2*S.DIVIDER_BASE_FILLET_RADIUS)
+            base_width = 2*foundation_profile(S.FOUNDATION_DIVIDER_RECEIVER_WIDTH)[2]
             legacy.block(
                 model, S.HALF_END_WALL-0.05, center_y-base_width/2,
                 S.HALF_LENGTH-S.HALF_END_WALL+0.05, base_width,
                 S.FLOOR_THICKNESS, -S.FLOOR_THICKNESS,
             )
-            legacy.concave_fillet(
-                model, center_y, S.DIVIDER_BASE_FILLET_RADIUS
+            _foundation(
+                model, "X", S.HALF_END_WALL, S.HALF_LENGTH, center_y,
+                S.FOUNDATION_DIVIDER_RECEIVER_WIDTH, (-1, 1),
             )
         legacy.block(
             model, S.HALF_LENGTH-S.SEAM_BEAM_WIDTH, 0,
             S.SEAM_BEAM_WIDTH, S.LAYER_WIDTH, 0, S.FLOOR_THICKNESS,
         )
+        key_half_length = S.BUTTERFLY_LENGTH/2+S.BUTTERFLY_CLEARANCE+S.BUTTERFLY_MIN_WEB
+        key_half_width = S.BUTTERFLY_WIDTH/2+S.BUTTERFLY_CLEARANCE+S.BUTTERFLY_MIN_WEB
+        for center_y in legacy.swim_lane_centers():
+            legacy.block(model, S.HALF_LENGTH-key_half_length,
+                         center_y-key_half_width, key_half_length,
+                         2*key_half_width, 0, S.FLOOR_THICKNESS)
         lattice.create_floor(model)
         body = model.root.bRepBodies.item(0)
+        side_receiver = S.PANEL_THICKNESS+2*S.FINGER_SLOT_CLEARANCE
+        _foundation(model, "X", S.CORNER_COLUMN_LENGTH, S.HALF_LENGTH,
+                    S.PANEL_THICKNESS/2, side_receiver, (1,))
+        _foundation(model, "X", S.CORNER_COLUMN_LENGTH, S.HALF_LENGTH,
+                    S.LAYER_WIDTH-S.PANEL_THICKNESS/2, side_receiver, (-1,))
+        _foundation(model, "Y", S.CORNER_COLUMN_WIDTH,
+                    S.LAYER_WIDTH-S.CORNER_COLUMN_WIDTH,
+                    S.END_PANEL_THICKNESS/2,
+                    S.END_PANEL_THICKNESS+2*S.FINGER_SLOT_CLEARANCE, (1,))
+        end_inner = S.END_PANEL_THICKNESS+S.FINGER_SLOT_CLEARANCE
+        end_outer = end_inner+S.FOUNDATION_SHOULDER_WIDTH+S.FOUNDATION_RADIUS
+        _cut_rectangles(
+            model,
+            [(end_inner, center-S.FOUNDATION_DIVIDER_RECEIVER_WIDTH/2,
+              end_outer-end_inner, S.FOUNDATION_DIVIDER_RECEIVER_WIDTH)
+             for center in legacy.interior_divider_centers()],
+            -S.FOUNDATION_RADIUS, [body],
+            sketch_z=S.FLOOR_THICKNESS+S.FOUNDATION_RADIUS,
+        )
         _base_slots(model, body)
+        _cut_butterflies(
+            model, [(S.HALF_LENGTH, y) for y in legacy.swim_lane_centers()],
+            S.FLOOR_THICKNESS, -S.FLOOR_THICKNESS, body,
+        )
         _cut_rectangles(
             model, corner_key_rectangles(S.CORNER_KEY_CLEARANCE),
             -S.CORNER_KEY_DEPTH-S.CORNER_KEY_CLEARANCE,
@@ -315,6 +409,28 @@ def _new_longitudinal_panel_body(model, name, start, end, tenons, thickness,
     return body
 
 
+def _chamfer_finger_tips(model, body, tenons, thickness):
+    chamfer = S.FINGER_INSERTION_CHAMFER
+    if not 0 < 2*chamfer < min(S.PANEL_FINGER_WIDTH, thickness,
+                                2*S.PANEL_FINGER_DEPTH):
+        raise ValueError("Invalid finger insertion chamfer")
+    edges = adsk.core.ObjectCollection.create()
+    for edge in body.edges:
+        bounds = edge.boundingBox
+        if (abs(bounds.minPoint.y*10+S.PANEL_FINGER_DEPTH) < 0.002
+                and abs(bounds.maxPoint.y*10+S.PANEL_FINGER_DEPTH) < 0.002):
+            edges.add(edge)
+    if edges.count != 4*len(tenons):
+        raise RuntimeError(f"Expected {4*len(tenons)} finger-tip edges; found {edges.count}")
+    chamfers = model.root.features.chamferFeatures
+    feature_input = chamfers.createInput2()
+    if not feature_input.chamferEdgeSets.addEqualDistanceChamferEdgeSet(
+            edges, model.val(chamfer), False):
+        raise RuntimeError("Could not define the finger-tip chamfers")
+    if not chamfers.add(feature_input):
+        raise RuntimeError("Could not create the finger-tip chamfers")
+
+
 def _cut_panel_polygons(model, body, polygons, thickness):
     if not polygons:
         return
@@ -363,6 +479,29 @@ def _blend_end_receivers(model, body, centers):
         )
 
 
+def _round_end_receiver_corners(model, body, centers):
+    support = (S.END_RECEIVER_LOCAL_THICKNESS-S.END_RECEIVER_WIDTH)/2
+    if not 0 < S.END_RECEIVER_OUTER_RADIUS < support:
+        raise ValueError("End receiver corner radius would reach the groove")
+    edges = adsk.core.ObjectCollection.create()
+    for edge in body.edges:
+        point = edge.pointOnEdge
+        x, y, z = point.x*10, point.y*10, point.z*10
+        if (0.002 < y < S.PANEL_HEIGHT-0.002
+                and abs(z-S.END_RECEIVER_LOCAL_THICKNESS) < 0.002
+                and any(abs(abs(x-center)-S.END_RECEIVER_LOCAL_THICKNESS/2) < 0.002
+                        for center in centers)):
+            edges.add(edge)
+    if edges.count < 2*len(centers):
+        raise RuntimeError(f"Expected exposed receiver edges; found {edges.count}")
+    features = model.root.features.filletFeatures
+    feature_input = features.createInput()
+    feature_input.edgeSetInputs.addConstantRadiusEdgeSet(
+        edges, model.val(S.END_RECEIVER_OUTER_RADIUS), True)
+    if not features.add(feature_input):
+        raise RuntimeError("Could not round the exposed endwall receiver corners")
+
+
 def _panel_occurrence(model, name, x, y, z, rotation, build):
     occurrence = _component(model.root, name, x, y, z, rotation)
     previous = model.root
@@ -384,9 +523,112 @@ def _panel_occurrence(model, name, x, y, z, rotation, build):
     return occurrence
 
 
+def _butterfly_key(model, name, x, y, z, thickness, rotation=None):
+    def build():
+        sketch = model.root.sketches.add(model.root.xYConstructionPlane)
+        _draw_butterfly(model, sketch, 0, 0)
+        feature = model.extrude(sketch, thickness, model.ops.NewBodyFeatureOperation)
+        feature.bodies.item(0).name = name
+
+    return _panel_occurrence(model, name, x, y, z, rotation, build)
+
+
+def _side_butterfly_pads(model, body, start, end, side):
+    sections = panel_segments(S.CORNER_COLUMN_LENGTH,
+                              S.ASSEMBLED_LENGTH-S.CORNER_COLUMN_LENGTH,
+                              fractions=S.SIDE_PANEL_SECTION_FRACTIONS)
+    joints = tuple(section[1] for section in sections[:-1])
+    half_length = S.BUTTERFLY_LENGTH/2+S.BUTTERFLY_CLEARANCE+S.BUTTERFLY_MIN_WEB
+    half_width = S.BUTTERFLY_WIDTH/2+S.BUTTERFLY_CLEARANCE+S.BUTTERFLY_MIN_WEB
+    bottom = S.SIDE_BUTTERFLY_CENTER_HEIGHT-half_width
+    top = S.SIDE_BUTTERFLY_CENTER_HEIGHT+half_width
+    if bottom <= 0 or top >= S.DIVIDER_PANEL_MAIN_TOP_Z-S.FLOOR_THICKNESS:
+        raise ValueError("Butterfly reinforcement does not fit the sidewall height")
+    extra = S.SIDE_BUTTERFLY_TOTAL_THICKNESS-S.PANEL_THICKNESS
+    if extra <= S.SIDE_BUTTERFLY_BLEND_RADIUS:
+        raise ValueError("Butterfly reinforcement is too thin for its blend")
+    centers = []
+    for joint in joints:
+        if abs(joint-start) < 1e-6:
+            seam, far = 0.0, half_length
+        elif abs(joint-end) < 1e-6:
+            seam, far = end-start, end-start-half_length
+        else:
+            continue
+        if min(seam, far) < -1e-6 or max(seam, far) > end-start+1e-6:
+            raise ValueError("Butterfly reinforcement exceeds its panel")
+        base_z = S.PANEL_THICKNESS if side == "near" else 0.0
+        pad_z = base_z-0.05 if side == "near" else base_z+0.05
+        pad_depth = extra+0.05 if side == "near" else -extra-0.05
+        patch = model.rect(min(seam, far), bottom, half_length, 2*half_width, pad_z)
+        model.extrude(patch, pad_depth, model.ops.JoinFeatureOperation)
+        edges = adsk.core.ObjectCollection.create()
+        for edge in body.edges:
+            p = edge.pointOnEdge
+            x, y, z = p.x*10, p.y*10, p.z*10
+            if (abs(z-base_z) < 0.002
+                    and min(seam, far)-0.002 <= x <= max(seam, far)+0.002
+                    and bottom-0.002 <= y <= top+0.002
+                    and (abs(x-far) < 0.002
+                         or abs(y-bottom) < 0.002 or abs(y-top) < 0.002)):
+                edges.add(edge)
+        if edges.count < 3:
+            raise RuntimeError(f"Expected butterfly pad blend edges; found {edges.count}")
+        features = model.root.features.filletFeatures
+        feature_input = features.createInput()
+        feature_input.edgeSetInputs.addConstantRadiusEdgeSet(
+            edges, model.val(S.SIDE_BUTTERFLY_BLEND_RADIUS), True)
+        if not features.add(feature_input):
+            raise RuntimeError("Could not blend the sidewall butterfly reinforcement")
+        centers.append((seam, S.SIDE_BUTTERFLY_CENTER_HEIGHT))
+    if centers:
+        outside = (S.SIDE_BUTTERFLY_TOTAL_THICKNESS
+                   if side == "near" else S.PANEL_THICKNESS)
+        _cut_butterflies(model, centers, outside,
+                         -S.SIDE_BUTTERFLY_TOTAL_THICKNESS, body)
+
+
+def _strap_patch(model, panel_start, strap_center, side):
+    left = strap_center-S.STRAP_REINFORCEMENT_WIDTH/2
+    right = left+S.STRAP_REINFORCEMENT_WIDTH
+    bottom = S.STRAP_REINFORCEMENT_BOTTOM-S.FLOOR_THICKNESS
+    radius = S.STRAP_REINFORCEMENT_RADIUS
+    if radius <= 0 or 2*radius >= S.STRAP_REINFORCEMENT_WIDTH:
+        raise ValueError("Invalid strap reinforcement radius")
+    profile = longitudinal_profile(panel_start+left, panel_start+right)
+    if min(point[1] for segment in profile for point in (segment[0], segment[2])) <= bottom+radius:
+        raise ValueError("The strap reinforcement does not fit under the wall profile")
+    z = S.PANEL_THICKNESS-0.05 if side == "near" else 0.05
+    sketch = model.root.sketches.add(model.plane(model.root.xYConstructionPlane, z))
+    lines = sketch.sketchCurves.sketchLines
+    arcs = sketch.sketchCurves.sketchArcs
+    p = model.point
+    lines.addByTwoPoints(p(left+radius, bottom), p(right-radius, bottom))
+    arcs.addByThreePoints(
+        p(right-radius, bottom),
+        p(right-radius+radius/math.sqrt(2), bottom+radius-radius/math.sqrt(2)),
+        p(right, bottom+radius))
+    lines.addByTwoPoints(p(right, bottom+radius), p(right, profile[-1][2][1]))
+    for first, middle, last in reversed(profile):
+        a = p(last[0]-panel_start, last[1])
+        b = p(first[0]-panel_start, first[1])
+        if middle is None:
+            lines.addByTwoPoints(a, b)
+        else:
+            arcs.addByThreePoints(a, p(middle[0]-panel_start, middle[1]), b)
+    lines.addByTwoPoints(p(left, profile[0][0][1]), p(left, bottom+radius))
+    arcs.addByThreePoints(
+        p(left, bottom+radius),
+        p(left+radius-radius/math.sqrt(2), bottom+radius-radius/math.sqrt(2)),
+        p(left+radius, bottom))
+    depth = S.RAIL_EXTRA+0.05
+    model.extrude(sketch, depth if side == "near" else -depth,
+                  model.ops.JoinFeatureOperation)
+
+
 def _side_panel(model, start, end, side, exploded):
     length = end-start
-    tenons = finger_tenons(length)
+    tenons = finger_tenons(length, seam=S.HALF_LENGTH-start)
     left_tongue = abs(start-S.CORNER_COLUMN_LENGTH) < 1e-6
     right_tongue = abs(end-(S.ASSEMBLED_LENGTH-S.CORNER_COLUMN_LENGTH)) < 1e-6
 
@@ -402,13 +644,15 @@ def _side_panel(model, start, end, side, exploded):
 
     def build():
         if slot_here and S.LONGITUDINAL_SWOOP_START_X < (
-                S.STRAP_PANEL_SLOT_X+S.STRAP_REINFORCEMENT_WIDTH/2):
-            raise ValueError("The sidewall swoop intersects the strap reinforcement")
+                S.STRAP_PANEL_SLOT_X+S.STRAP_PANEL_SLOT_WIDTH/2):
+            raise ValueError("The sidewall swoop intersects the strap opening")
         body = _new_longitudinal_panel_body(
             model, f"Side panel {start:.2f}-{end:.2f} {side}",
             start, end, tenons, S.PANEL_THICKNESS,
             left_tongue, right_tongue, S.PANEL_THICKNESS,
         )
+        _chamfer_finger_tips(model, body, tenons, S.PANEL_THICKNESS)
+        _side_butterfly_pads(model, body, start, end, side)
         field = (
             S.VORONOI_FIELD_MARGIN,
             S.PANEL_BOTTOM_RAIL_HEIGHT,
@@ -431,22 +675,7 @@ def _side_panel(model, start, end, side, exploded):
             )
         _cut_panel_polygons(model, body, openings, S.PANEL_THICKNESS)
         if slot_here:
-            patch_x = strap_center-S.STRAP_REINFORCEMENT_WIDTH/2
-            patch_y = S.STRAP_REINFORCEMENT_BOTTOM-S.FLOOR_THICKNESS
-            patch_z = (S.PANEL_THICKNESS-0.05 if side == "near"
-                       else 0.05)
-            patch_depth = S.RAIL_EXTRA+0.05
-            if side == "far":
-                patch_depth = -patch_depth
-            patch = model.rect(
-                patch_x, patch_y, S.STRAP_REINFORCEMENT_WIDTH,
-                16.0, patch_z,
-                S.STRAP_REINFORCEMENT_RADIUS,
-            )
-            model.extrude(
-                patch, patch_depth,
-                model.ops.JoinFeatureOperation,
-            )
+            _strap_patch(model, start, strap_center, side)
             slot_start_z = (S.PANEL_THICKNESS+S.RAIL_EXTRA
                             if side == "near" else S.PANEL_THICKNESS)
             slot = model.rect(
@@ -483,6 +712,7 @@ def _end_panel_body(model):
         model, "End wall panel with divider receivers", outline,
         S.END_PANEL_THICKNESS,
     )
+    _chamfer_finger_tips(model, body, tenons, S.END_PANEL_THICKNESS)
     for center in centers:
         pad = model.rect(
             center-S.END_RECEIVER_LOCAL_THICKNESS/2,
@@ -496,6 +726,7 @@ def _end_panel_body(model):
             model.ops.JoinFeatureOperation,
         )
     _blend_end_receivers(model, body, centers)
+    _round_end_receiver_corners(model, body, centers)
     receiver_cuts = [
         (center-S.END_RECEIVER_WIDTH/2, 0,
          S.END_RECEIVER_WIDTH, height)
@@ -561,7 +792,7 @@ def _end_panel(model, exploded=False):
 
 def _divider_panel(model, start, end, divider_index, exploded):
     length = end-start
-    tenons = finger_tenons(length)
+    tenons = finger_tenons(length, seam=S.HALF_LENGTH-start)
     panel_start = S.HALF_END_WALL+S.END_RECEIVER_LOCAL_THICKNESS
     panel_end = S.ASSEMBLED_LENGTH-panel_start
     left_tongue = abs(start-panel_start) < 1e-6
@@ -579,6 +810,7 @@ def _divider_panel(model, start, end, divider_index, exploded):
             start, end, tenons, S.DIVIDER_PANEL_THICKNESS,
             left_tongue, right_tongue, S.END_RECEIVER_LOCAL_THICKNESS,
         )
+        _chamfer_finger_tips(model, body, tenons, S.DIVIDER_PANEL_THICKNESS)
         circles = list(S.DIVIDER_CIRCLES)
         circles.extend(
             (S.ASSEMBLED_LENGTH-x, z, radius)

@@ -5,7 +5,8 @@ import adsk
 import adsk.core
 import adsk.fusion
 
-from ..assembly import builders, names, rebuild
+from ..assembly import appearances, builders, names, rebuild
+from ..geometry.modular import static_clearance_summary
 from ..model import Model
 from .diagnostics import DiagnosticLog
 from .progress import OperationTracker
@@ -56,6 +57,7 @@ class _Execute(adsk.core.CommandEventHandler):
                 model, selected, builders.BUILDERS,
                 inputs.itemById("dependencies").value,
                 inputs.itemById("validate").value,
+                appearances.apply,
             )
             tracker.stage("Finalizing", "Recentering visible assembly")
             self.app.activeViewport.fit()
@@ -70,7 +72,15 @@ class _Execute(adsk.core.CommandEventHandler):
                 text += "\nNot built: " + ", ".join(skipped)
             if unresolved:
                 text += "\nUnresolved joints/validation: " + "; ".join(unresolved)
-            text += "\nJoining hardware and assembly joints are not generated in this iteration."
+            clearance = static_clearance_summary()
+            if clearance["tote_width_interference_with_side_pads"] > 0:
+                text += ("\nAssumed tote width excess with side pads: "
+                         f"{clearance['tote_width_interference_with_side_pads']:.2f} mm.")
+            if clearance["square_bottle_divider_foundation_plan_overlap"] > 0:
+                text += ("\nAssumed square bottle/foundation plan overlap: "
+                         f"{clearance['square_bottle_divider_foundation_plan_overlap']:.2f} mm.")
+            text += "\nCalculated warnings only; actual fit requires verification."
+            text += "\nFusion assembly joints are not generated in this iteration."
             ui.messageBox(text, "SpiceTray rebuild " + ("incomplete" if failed or skipped else "complete"))
         except Exception as exc:
             if log:

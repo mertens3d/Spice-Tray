@@ -2,8 +2,10 @@ import unittest
 
 from src import config as s
 from src.geometry.modular import (
+    butterfly_profile,
     finger_tenons,
     fits_bed,
+    foundation_profile,
     longitudinal_profile,
     panel_segments,
     receiver_width,
@@ -27,6 +29,46 @@ class ModularGeometryTests(unittest.TestCase):
         self.assertGreaterEqual(intervals[0][0], s.PANEL_FINGER_EDGE_MARGIN)
         self.assertLessEqual(intervals[-1][1], 100-s.PANEL_FINGER_EDGE_MARGIN)
         self.assertEqual(receiver_width(2.5, 0.2), 2.7)
+
+    def test_centered_fingers_avoid_seam_with_receiver_clearance(self):
+        sections = panel_segments(s.CORNER_COLUMN_LENGTH,
+                                  s.ASSEMBLED_LENGTH-s.CORNER_COLUMN_LENGTH,
+                                  fractions=s.SIDE_PANEL_SECTION_FRACTIONS)
+        for start, end in sections:
+            seam = s.HALF_LENGTH-start
+            fingers = finger_tenons(end-start, seam=seam)
+            self.assertAlmostEqual(fingers[0][0]+fingers[-1][1], end-start)
+            for left, right in fingers:
+                self.assertAlmostEqual(right-left, 8)
+                self.assertFalse(left-s.FINGER_SLOT_CLEARANCE < seam
+                                 < right+s.FINGER_SLOT_CLEARANCE)
+            for first, second in zip(fingers, fingers[1:]):
+                self.assertAlmostEqual(second[0]-first[0], s.PANEL_FINGER_PITCH)
+        self.assertAlmostEqual(8+2*s.FINGER_SLOT_CLEARANCE, 8.3)
+
+    def test_butterfly_key_and_mortise_are_rounded_and_offset(self):
+        key = butterfly_profile()
+        mortise = butterfly_profile(clearance=s.BUTTERFLY_CLEARANCE)
+        self.assertEqual(len(key), 12)
+        self.assertEqual(sum(middle is not None for _, middle, _ in key), 6)
+        for outline in (key, mortise):
+            for current, following in zip(outline, outline[1:]+outline[:1]):
+                self.assertAlmostEqual(current[2][0], following[0][0])
+                self.assertAlmostEqual(current[2][1], following[0][1])
+        self.assertAlmostEqual(key[0][0][0]-mortise[0][0][0],
+                               s.BUTTERFLY_CLEARANCE)
+        self.assertAlmostEqual(mortise[3][1][1]-key[3][1][1],
+                               -s.BUTTERFLY_CLEARANCE)
+        with self.assertRaises(ValueError):
+            butterfly_profile(radius=0.1, clearance=0.15)
+
+    def test_foundation_has_specified_shoulder_and_width(self):
+        inner, shoulder, outer = foundation_profile(
+            s.FOUNDATION_DIVIDER_RECEIVER_WIDTH)
+        self.assertAlmostEqual(inner, 1.4)
+        self.assertAlmostEqual(shoulder-inner, 1.2)
+        self.assertAlmostEqual(outer-shoulder, 5)
+        self.assertAlmostEqual(2*outer, 15.2)
 
     def test_voronoi_openings_are_bounded_and_reproducible(self):
         bounds = (12.0, 8.0, 100.0, 30.0)
@@ -54,7 +96,7 @@ class ModularGeometryTests(unittest.TestCase):
 
     def test_longitudinal_profile_preserves_straps_and_flat_bridges(self):
         profile = longitudinal_profile(0, s.ASSEMBLED_LENGTH)
-        shoulder = s.STRAP_PANEL_SLOT_X+s.STRAP_REINFORCEMENT_WIDTH/2
+        shoulder = s.STRAP_PANEL_SLOT_X+s.STRAP_PANEL_SLOT_WIDTH/2
         self.assertGreaterEqual(s.LONGITUDINAL_SWOOP_START_X, shoulder)
         self.assertEqual(profile[0], ((0, s.PANEL_HEIGHT), None,
                                       (s.LONGITUDINAL_SWOOP_START_X, s.PANEL_HEIGHT)))
@@ -100,6 +142,9 @@ class ModularGeometryTests(unittest.TestCase):
         ))
         summary = static_clearance_summary()
         self.assertAlmostEqual(summary["tote_width_interference"], 6.35)
+        self.assertAlmostEqual(summary["tote_width_interference_with_side_pads"], 10.35)
+        self.assertAlmostEqual(
+            summary["square_bottle_divider_foundation_plan_overlap"], 0.89375)
         self.assertAlmostEqual(summary["tote_lid_clearance"], 6.9166, places=3)
 
     def test_longitudinal_joint_locations_are_staggered(self):

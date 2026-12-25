@@ -40,7 +40,9 @@ class CornerEndGeometryTests(unittest.TestCase):
             model = MagicMock()
             body = MagicMock()
             with patch.object(modular, "_new_panel_body", return_value=body), \
+                 patch.object(modular, "_chamfer_finger_tips"), \
                  patch.object(modular, "_blend_end_receivers") as blend, \
+                 patch.object(modular, "_round_end_receiver_corners"), \
                  patch.object(modular, "_cut_rectangles") as cut:
                 modular._end_panel_body(model)
             self.assertEqual(model.rect.call_count, 3)
@@ -87,6 +89,90 @@ class CornerEndGeometryTests(unittest.TestCase):
             self.assertEqual(model.rect.call_count, 2)
             self.assertEqual(model.extrude.call_count, 2)
             sys.modules.pop("src.assembly.builders", None)
+            sys.modules.pop("src.assembly.modular", None)
+            sys.modules.pop("src.assembly.layer", None)
+
+    def test_hardware_builds_four_keys_per_kind_and_hidden_coupons(self):
+        adsk = types.ModuleType("adsk")
+        core = types.ModuleType("adsk.core")
+        fusion = types.ModuleType("adsk.fusion")
+        adsk.core, adsk.fusion = core, fusion
+        with patch.dict(sys.modules, {"adsk": adsk, "adsk.core": core,
+                                      "adsk.fusion": fusion}):
+            builders = importlib.import_module("src.assembly.builders")
+            model = MagicMock()
+            groups = [MagicMock(), MagicMock(), MagicMock()]
+            with patch.object(builders, "_half_group", side_effect=groups), \
+                 patch.object(builders, "_in_component",
+                              side_effect=lambda model, group, callback: callback()), \
+                 patch.object(builders.modular, "_butterfly_key") as key, \
+                 patch.object(builders.modular, "_rotation_x"), \
+                 patch.object(builders, "_coupon_pair") as pair, \
+                 patch.object(builders, "_coupon_butterfly") as butterfly_coupon:
+                builders.hardware(model)
+            self.assertEqual(key.call_count, 8)
+            self.assertEqual(pair.call_count, 3)
+            butterfly_coupon.assert_called_once()
+            self.assertFalse(groups[2].isLightBulbOn)
+            sys.modules.pop("src.assembly.builders", None)
+            sys.modules.pop("src.assembly.modular", None)
+            sys.modules.pop("src.assembly.layer", None)
+
+    def test_coupon_insert_is_cut_from_a_single_blank(self):
+        adsk = types.ModuleType("adsk")
+        core = types.ModuleType("adsk.core")
+        fusion = types.ModuleType("adsk.fusion")
+        adsk.core, adsk.fusion = core, fusion
+        with patch.dict(sys.modules, {"adsk": adsk, "adsk.core": core,
+                                      "adsk.fusion": fusion}):
+            builders = importlib.import_module("src.assembly.builders")
+            model = MagicMock()
+            model.ops.NewBodyFeatureOperation = "new"
+            model.ops.JoinFeatureOperation = "join"
+            with patch.object(builders.modular, "_panel_occurrence",
+                              side_effect=lambda *args: args[-1]()), \
+                 patch.object(builders.modular, "_cut_rectangles") as cut:
+                builders._coupon_pair(model, "Finger coupon", 0, 3, 8, 4, 0.15)
+            self.assertEqual(model.rect.call_args_list[1].args, (0, 0, 10, 8, 0))
+            self.assertEqual(model.extrude.call_args_list[1].args[1:], (6, "new"))
+            self.assertEqual(cut.call_count, 5)
+            cuts = [call.args[1][0] for call in cut.call_args_list[1:]]
+            self.assertEqual(cuts, [(-1, -1, 2, 10), (9, -1, 2, 10),
+                                    (1, -1, 8, 2), (1, 4, 8, 5)])
+            for call in cut.call_args_list[1:]:
+                self.assertEqual(call.args[2], -4)
+                self.assertEqual(call.kwargs["sketch_z"], 6)
+            sys.modules.pop("src.assembly.builders", None)
+            sys.modules.pop("src.assembly.modular", None)
+            sys.modules.pop("src.assembly.layer", None)
+
+    def test_base_slots_match_longitudinal_finger_positions(self):
+        adsk = types.ModuleType("adsk")
+        core = types.ModuleType("adsk.core")
+        fusion = types.ModuleType("adsk.fusion")
+        adsk.core, adsk.fusion = core, fusion
+        with patch.dict(sys.modules, {"adsk": adsk, "adsk.core": core,
+                                      "adsk.fusion": fusion}):
+            modular = importlib.import_module("src.assembly.modular")
+            model, body = MagicMock(), MagicMock()
+            with patch.object(modular, "_cut_rectangles") as cut:
+                modular._base_slots(model, body)
+            rectangles = cut.call_args.args[1]
+            for start, end in modular.panel_segments(
+                    s.CORNER_COLUMN_LENGTH, s.ASSEMBLED_LENGTH-s.CORNER_COLUMN_LENGTH,
+                    fractions=s.SIDE_PANEL_SECTION_FRACTIONS):
+                for left, right in modular.finger_tenons(
+                        end-start, seam=s.HALF_LENGTH-start):
+                    if start+right > s.HALF_LENGTH:
+                        continue
+                    expected = (round(start+left-s.FINGER_SLOT_CLEARANCE, 8),
+                                -s.FINGER_SLOT_CLEARANCE,
+                                round(right-left+2*s.FINGER_SLOT_CLEARANCE, 8),
+                                s.PANEL_THICKNESS+2*s.FINGER_SLOT_CLEARANCE)
+                    self.assertTrue(any(all(abs(a-b) < 1e-7 for a, b in zip(rect, expected))
+                                        for rect in rectangles))
+            self.assertTrue(all(x+width <= s.HALF_LENGTH+1e-8
+                                for x, _, width, _ in rectangles))
             sys.modules.pop("src.assembly.modular", None)
             sys.modules.pop("src.assembly.layer", None)
 

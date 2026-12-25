@@ -22,18 +22,22 @@ def panel_segments(start, end, count=S.PANEL_SECTION_COUNT, fractions=None):
 
 def finger_tenons(length, width=S.PANEL_FINGER_WIDTH,
                   pitch=S.PANEL_FINGER_PITCH,
-                  edge_margin=S.PANEL_FINGER_EDGE_MARGIN):
-    """Return bottom-tenon intervals, leaving solid panel material at both ends."""
-    if length <= 0 or width <= 0 or pitch <= 0 or edge_margin < 0:
+                  edge_margin=S.PANEL_FINGER_EDGE_MARGIN, seam=None,
+                  clearance=S.FINGER_SLOT_CLEARANCE):
+    """Return a centered, evenly pitched pattern that avoids the base seam."""
+    if length <= 0 or width <= 0 or pitch <= 0 or edge_margin < 0 or clearance < 0:
         raise ValueError("Finger-joint dimensions must be positive")
     if width > pitch or 2*edge_margin+width > length:
         raise ValueError("Finger joints do not fit within the panel")
-    intervals = []
-    start = edge_margin
-    while start+width <= length-edge_margin+1e-9:
-        intervals.append((start, start+width))
-        start += pitch
-    return tuple(intervals)
+    maximum = math.floor((length-2*edge_margin-width)/pitch+1e-9)+1
+    for count in range(maximum, 0, -1):
+        centers = tuple(length/2+(index-(count-1)/2)*pitch
+                        for index in range(count))
+        intervals = tuple((center-width/2, center+width/2) for center in centers)
+        if seam is None or all(not left-clearance < seam < right+clearance
+                               for left, right in intervals):
+            return intervals
+    raise ValueError("No centered finger pattern avoids the base seam")
 
 
 def receiver_width(tenon_thickness, clearance):
@@ -41,6 +45,81 @@ def receiver_width(tenon_thickness, clearance):
     if tenon_thickness <= 0 or clearance < 0:
         raise ValueError("Tenon thickness must be positive and clearance nonnegative")
     return tenon_thickness+clearance
+
+
+def foundation_profile(receiver_width, shoulder=S.FOUNDATION_SHOULDER_WIDTH,
+                       radius=S.FOUNDATION_RADIUS):
+    """Return one half-section, measured outward from the receiver center."""
+    if receiver_width <= 0 or shoulder <= 0 or radius <= 0:
+        raise ValueError("Foundation dimensions must be positive")
+    inner = receiver_width/2
+    shoulder_end = inner+shoulder
+    outer = shoulder_end+radius
+    return (inner, shoulder_end, outer)
+
+
+def butterfly_profile(length=S.BUTTERFLY_LENGTH, width=S.BUTTERFLY_WIDTH,
+                      waist=S.BUTTERFLY_WAIST, radius=S.BUTTERFLY_CORNER_RADIUS,
+                      clearance=0.0):
+    """Return rounded line/arc segments; clearance is a normal outward offset."""
+    if not (length > 0 and 0 < waist < width and radius > clearance >= 0):
+        raise ValueError("Invalid butterfly key dimensions")
+    points = ((-length/2, -width/2), (0, -waist/2), (length/2, -width/2),
+              (length/2, width/2), (0, waist/2), (-length/2, width/2))
+
+    def cross(a, b):
+        return a[0]*b[1]-a[1]*b[0]
+
+    if clearance:
+        shifted = []
+        for a, b in zip(points, points[1:]+points[:1]):
+            dx, dy = b[0]-a[0], b[1]-a[1]
+            scale = clearance/math.hypot(dx, dy)
+            shifted.append(((a[0]+dy*scale, a[1]-dx*scale), (dx, dy)))
+        enlarged = []
+        for index, (current, vector) in enumerate(shifted):
+            previous, old_vector = shifted[index-1]
+            delta = (current[0]-previous[0], current[1]-previous[1])
+            denominator = cross(old_vector, vector)
+            if abs(denominator) < 1e-9:
+                raise ValueError("Butterfly edges are parallel")
+            t = cross(delta, vector)/denominator
+            enlarged.append((previous[0]+t*old_vector[0],
+                             previous[1]+t*old_vector[1]))
+        points = tuple(enlarged)
+
+    corners = []
+    for index, point in enumerate(points):
+        previous, following = points[index-1], points[(index+1) % len(points)]
+        incoming = (previous[0]-point[0], previous[1]-point[1])
+        outgoing = (following[0]-point[0], following[1]-point[1])
+        in_length, out_length = math.hypot(*incoming), math.hypot(*outgoing)
+        u = (incoming[0]/in_length, incoming[1]/in_length)
+        v = (outgoing[0]/out_length, outgoing[1]/out_length)
+        angle = math.acos(max(-1.0, min(1.0, u[0]*v[0]+u[1]*v[1])))
+        convex = cross((-u[0], -u[1]), v) > 0
+        fillet = radius+clearance if convex else radius-clearance
+        distance = fillet/math.tan(angle/2)
+        if 2*distance >= min(in_length, out_length):
+            raise ValueError("Butterfly corner radius is too large")
+        bisector = (u[0]+v[0], u[1]+v[1])
+        bisector_length = math.hypot(*bisector)
+        center_distance = fillet/math.sin(angle/2)/bisector_length
+        center = (point[0]+bisector[0]*center_distance,
+                  point[1]+bisector[1]*center_distance)
+        begin = (point[0]+u[0]*distance, point[1]+u[1]*distance)
+        end = (point[0]+v[0]*distance, point[1]+v[1]*distance)
+        middle_vector = (begin[0]+end[0]-2*center[0],
+                         begin[1]+end[1]-2*center[1])
+        mid_scale = fillet/math.hypot(*middle_vector)
+        middle = (center[0]+middle_vector[0]*mid_scale,
+                  center[1]+middle_vector[1]*mid_scale)
+        corners.append((begin, middle, end))
+    result = []
+    for index, (begin, middle, end) in enumerate(corners):
+        result.append((corners[index-1][2], None, begin))
+        result.append((begin, middle, end))
+    return tuple(result)
 
 
 def corner_column_geometry():
@@ -259,6 +338,15 @@ def static_clearance_summary():
             S.PANEL_HEIGHT-S.ASSUMED_MAX_BOTTLE_DIAMETER
         ),
         "tote_width_interference": S.LAYER_WIDTH-S.TOTE_WIDTH,
+        "tote_width_interference_with_side_pads": (
+            S.LAYER_WIDTH+2*(S.SIDE_BUTTERFLY_TOTAL_THICKNESS-S.PANEL_THICKNESS)
+            -S.TOTE_WIDTH
+        ),
+        "square_bottle_divider_foundation_plan_overlap": max(
+            0.0, foundation_profile(S.FOUNDATION_DIVIDER_RECEIVER_WIDTH)[2]
+            - (S.SWIM_LANE_CLEAR_WIDTH+S.INTERIOR_DIVIDER_THICKNESS
+               - S.ASSUMED_MAX_BOTTLE_DIAMETER)/2
+        ),
         "base_fits_printer_bed": fits_bed(S.HALF_LENGTH, S.LAYER_WIDTH),
         "end_panel_fits_printer_bed": fits_bed(
             S.LAYER_WIDTH-2*S.CORNER_COLUMN_LENGTH, S.PANEL_HEIGHT
