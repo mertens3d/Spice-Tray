@@ -1,5 +1,16 @@
 # SpiceTray Changelog
 
+## V16 Stage 2 — endwall review candidate
+- Preserved Stage 1 at `b009c6c` and archived its design state.
+- Added a tangent-arc endwall swoop, 2 mm receiver-root blends, selected R0.8 top-edge
+  fillets and configurable guarded 0.6 mm exterior dish lofts. Bed-facing and
+  receiver-adjacent top-edge rounds remain deferred to protect functional backing.
+- The End Walls-only Fusion rebuild completed; the user confirmed root activation.
+  Images show visible oval dish outlines and surface seams, requiring aesthetic review.
+  Divider heights remain mismatched until Stage 3.
+- 31 focused tests, compilation and Pylance syntax checks pass. No support-free print
+  orientation, interference clearance or physical fit has been demonstrated.
+
 ## V16 Stage 1 — corner sweep correction
 - Preserved V15.1 at `c131541` and archived its design state.
 - Reversed the quarter-revolution directions so the column cove sweeps into the intended

@@ -1,7 +1,7 @@
 # SpiceTray — Canonical mechanical design specification
 
-**Design baseline:** V16 Stage 1 candidate | **Status:** corner-only Fusion rebuild and
-visual review completed; detailed interface and physical validation pending. V15.1 is
+**Design baseline:** V16 Stage 2 candidate | **Status:** endwall-only Fusion rebuild and
+initial visual review completed; detailed interface and physical validation pending. V15.1 is
 preserved at `c131541`, V15 at `d9d366a`, and V14.2 at `b68a6ea`. Do not use this
 candidate for full-size printing or with valuable external references.
 
@@ -13,8 +13,8 @@ be calculated from its inputs. `AGENTS.md` governs code architecture and validat
 `docs/HANDOFF.md` records implementation state, deviations and evidence. Historical designs
 are archived under `docs/versions/`; V13.6 is preserved in Git as commit `4097024`.
 
-V16 Stage 1 changes only the V15.1 corner sweep and rebuild focus behavior; later V16
-stages remain unimplemented. Current builders
+V16 Stage 1 corrected the corner sweep; Stage 2 changes the endwall profile, receivers,
+selected upper edges and exterior surfaces. Later V16 stages remain unimplemented. Current builders
 are transitional: the selected independent corner-column strategy changes the former
 integrated column/base into separate printed parts. Do not assume the old floor and column
 connection, corrected profiles, or mating interfaces have been validated.
@@ -42,8 +42,8 @@ Failed replacements can leave the old group absent; the implementation is not tr
 Mating-interface validation is not implemented and is reported as such.
 Restart the script manually to open the selection dialog for each rebuild.
 After selected rebuilds, the script requests activation of the root component to avoid
-ghosting caused by a nested active component; failure is reported. This focus change
-has automated coverage but has not yet been exercised in Fusion.
+ghosting caused by a nested active component; failure is reported. The user confirmed
+root activation during the Stage 2 Fusion rebuild.
 
 Top-level browser visibility controls cover each type, bottles, tote and all bridging panels.
 The user manages visibility manually in Fusion; primary/mirrored halves are organized beneath
@@ -120,7 +120,11 @@ All dimensions are millimeters.
 | Side/end corner groove clearance | 0.20 per side, 0.40 total | P |
 | Endwall divider groove width | 2.9 = 2.5 + 2*0.20 | P |
 | Endwall local receiver thickness | 5.0 | R, initial |
-| Endwall receiver transition / exposed corner blends | R0.5 / R0.5 | P |
+| Endwall receiver transition / exposed corner blends | R2.0 / R0.5 | P, Fusion-built |
+| Endwall top Z / horizontal end flat | 46 at ends, 27.5 at center / 6 | P |
+| Endwall selected interior upper-edge fillet | R0.8 | P, Fusion-built; see edge exceptions |
+| Endwall dish maximum depth / minimum nominal face thickness | 0.6 / 2.4 | P, bounded cutter |
+| Endwall dish receiver-side / bottom / top protected margins | 4 / 8 / 4 | P, local panel coordinates |
 | Butterfly length / end width / waist | 16 / 8 / 4 | P |
 | Butterfly corner radius / clearance per side | 0.6 / 0.15 | P |
 | Butterfly minimum nominal surrounding web | 2.4 | P, unverified after blends |
@@ -249,13 +253,42 @@ Fusion; the polygon pattern is a first visual pass, not an optimized stress latt
 
 ## 7. Endwall panels and dividers
 
-End panels span between the corner columns, with bottom fingers matching base slots. Their
-three divider receivers are centered on the divider centerlines and are 2.9 mm wide. Each
-5 mm wide local thickening extends the full panel height, increasing wall thickness from
-3 to 5 mm; its sides are blended R0.5 into the wall and exposed corners rounded R0.5 before
-cutting the groove. Each groove
-cuts only the 2 mm thickened portion, leaving the 3 mm outer wall intact as a backing, and
-extends to the panel bottom so the divider can seat. When wall lightening is eventually enabled, endwall Voronoi
+End panels span between the corner columns, with bottom fingers matching base slots. Each
+panel is modeled locally from X=0 to 194.25, with Y=0 at the Z=4 floor plane and local
+thickness Z=0..3. Full-height corner tongues remain. The top has 6 mm flats at the
+ends and four tangent circular arcs generated with `longitudinal_profile`, using local
+high 42, low 23.5 and transition span `194.25/2 - 6 = 91.125` mm. The assembled
+center elevation is Z=27.5; the high end is Z=46. `END_PANEL_TOP_FLAT` and
+`END_PANEL_CENTER_TOP_Z` control the transition.
+
+The three divider receivers are centered at tray Y=56.4375, 111.125 and 165.8125 mm
+and are 2.9 mm wide. Each 5 mm wide local thickening increases wall thickness from
+3 to 5 mm; its sides are blended R2 into the wall and exposed corners rounded R0.5.
+Grooves cut only the 2 mm thickened portion, leaving 3 mm backing behind the groove,
+and extend to the bottom. The panel and receivers are trimmed together to the swoop.
+Their nominal future divider termination elevations are Z=40.1729, 27.5 and 40.1729 mm,
+respectively, from the exact profile at each centerline. Existing dividers remain at
+Z=46 at their ends and temporarily protrude 5.8271, 18.5 and 5.8271 mm above those
+intersections. Do not treat this transitional assembly as the final joint design.
+
+Exposed interior top-edge segments outside protected receiver zones receive R0.8 fillets.
+The exterior bed-facing top edge, corner tongues and receiver-adjacent edges remain sharp
+to protect the backing and interfaces; the requested R0.4 exterior treatment is deferred.
+The top rounds and joints require section checks. Thickness is measured through the wall
+away from intentional exposed edge rounds.
+
+With `END_DISH_ENABLED=True`, four separate shallow exterior recesses are lofted, one in
+each receiver-separated region. Bounds use 4 mm horizontal clearance beyond the panel ends
+or 5 mm receiver strips, at least 8 mm above the panel bottom, and at least 4 mm below the
+lowest swoop point over each region. Three concentric ellipse profiles at depth fractions
+0, 0.25 and 0.70 use scales 1, 0.75 and 0.45; a tangent point ends the loft at depth
+0.6 mm. Each cutter must be one solid and its Fusion bounding box is checked against its
+footprint, 0.6 mm depth and 2.4 mm minimum wall before cutting. Receiver backs are protected
+from dishing; disable `END_DISH_ENABLED` for a flat exterior. The Fusion images show visible
+oval outlines and surface seam lines; gradual boundary tangency and visual acceptability
+are not established. These are exploratory lofts, not optimized surfaces.
+
+When wall lightening is eventually enabled, endwall Voronoi
 sites are generated independently inside
 each lane, with the same deterministic jitter, 4 mm ligament and 0.95 cell contraction;
 the 5 mm receiver strips and 4 mm surrounding margin stay solid.
@@ -339,8 +372,9 @@ physical performance.
 The user reported the earlier longitudinal wall profiles looked good. V15.1 component
 builders ran in Fusion, except that hardware failed during coupon construction. A V16
 corner-only rebuild completed, and one supplied corner close-up was visually reviewed;
-the user considers the immediate defect fixed. Other corners, reinforced wall joints and
-revised coupons need further inspection.
+the user considers the immediate defect fixed. The Stage 2 endwall-only rebuild also
+completed, and supplied images show the swoop, receiver tops and obvious oval dish
+boundaries. Other corners, reinforced wall joints and revised coupons need further inspection.
 Still required: check R5 foundation interference, receiver and bottle clearances,
 panel seating and flush undersides; verify strap reinforcement and add necessary stacking supports.
 Keep wall lightening off until the structural geometry is reviewed and approved.
@@ -352,6 +386,14 @@ nominal clearance, R5 foundations and unchanged width while correcting geometry.
 Target FDM with panel components printed flat in their local XY orientation. No production
 slicer settings are approved. Inspect wall count, bridges, bed/brim fit, finger clearances,
 receiver cuts, adhesive fit, base rigidity, strap loading, bottle removal and tote clearance.
+The panel-local exterior is the previously flat bed-facing surface. With dishes enabled,
+that orientation leaves the recess ceilings unsupported initially; bridging or temporary
+support may be needed, neither is assumed acceptable for production. Turning the dished face
+up puts the 2 mm raised receiver strips against the bed and leaves intervening areas
+unsupported. Vertical printing would leave a narrow, interrupted contact area and needs
+stability evaluation. No support-free orientation has been demonstrated. Compare slicer
+previews and small physical samples, including the flat-face option, before choosing a
+manufacturing strategy.
 Four representative finger, sliding, corner and butterfly coupon pairs are generated under
 the initially hidden hardware subgroup outside the tray for independent export. Their
 receivers are 24 x 20 x 4 mm; the corner socket is 2.15 mm deep, while the other sockets
@@ -372,8 +414,8 @@ The user reports that V13.6 printed successfully and appears reasonably strong; 
 strength testing was not performed. V15's corrected hardware build reached the final
 butterfly coupon in Fusion without a logged exception. In a V15.1 all-groups Fusion run,
 hardware failed while constructing a wall coupon; other group builders completed.
-An active nested component was a suspected cause of ghosting; automatic root activation
-after rebuild is newly implemented and still needs Fusion verification.
+An active nested component was a suspected cause of ghosting; the user confirmed automatic
+root activation after the Stage 2 Fusion rebuild.
 Component alignment, insertion order, bottle/tote interference and physical behavior remain
 unverified.
 V13.6 geometry is archived in `docs/versions/V13.6.md` and preserved at Git commit

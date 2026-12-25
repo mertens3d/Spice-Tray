@@ -1,8 +1,8 @@
 # SpiceTray Agent Guide
 
 ## Purpose and scope
-This directory contains the active SpiceTray Fusion 360 Python script. V15.1 is an
-unvalidated selective-rebuild candidate. Do not modify
+This directory contains the active SpiceTray Fusion 360 Python script. V16 Stage 2 is an
+exploratory selective-rebuild candidate. Do not modify
 `scripts/WoodSpiceTray` or `scripts/SpiceTray_old`.
 
 ## Roles
@@ -76,8 +76,10 @@ Handoffs summarize changes and validation; they must not contain unique design r
 - Corner columns are separate printed parts, not fused to the floor. Their keyed feet,
   reduced curved interiors and matching floor sockets need Fusion validation.
 - Wall lightening is disabled; functional strap slots and the floor lattice remain.
-- Sidewalls and dividers share the configurable tangent longitudinal profile; maintain
-  full-height strap reinforcement and low flat center bridges at the current section breaks.
+- Sidewalls and dividers currently share the configurable tangent longitudinal profile.
+  Stage 2 endwall tops are lower at divider intersections; leave dividers unchanged until
+  Stage 3 approval. Maintain full-height strap reinforcement and low flat center bridges
+  at the current section breaks.
 - Four continuous longitudinal swim lanes have no transverse dividers.
 - The V14.0 floor lattice remains centered on both half-footprint centerlines; preserve the
   existing diamond rib geometry while reducing its depth to 4 mm.

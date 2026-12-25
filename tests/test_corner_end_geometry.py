@@ -6,7 +6,8 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 from src import config as s
-from src.geometry.modular import corner_column_geometry, corner_key_rectangles
+from src.geometry.modular import (corner_column_geometry, corner_key_rectangles,
+                                  endwall_dishes, endwall_height)
 
 
 class CornerEndGeometryTests(unittest.TestCase):
@@ -43,6 +44,9 @@ class CornerEndGeometryTests(unittest.TestCase):
                  patch.object(modular, "_chamfer_finger_tips"), \
                  patch.object(modular, "_blend_end_receivers") as blend, \
                  patch.object(modular, "_round_end_receiver_corners"), \
+                 patch.object(modular, "_cut_endwall_top") as top, \
+                 patch.object(modular, "_round_endwall_top") as rounded, \
+                 patch.object(modular, "_dish_endwall") as dish, \
                  patch.object(modular, "_cut_rectangles") as cut:
                 modular._end_panel_body(model)
             self.assertEqual(model.rect.call_count, 3)
@@ -57,11 +61,79 @@ class CornerEndGeometryTests(unittest.TestCase):
             self.assertEqual(cut.call_args.args[2],
                              s.END_RECEIVER_LOCAL_THICKNESS-s.END_PANEL_THICKNESS)
             self.assertEqual(cut.call_args.kwargs["sketch_z"], s.END_PANEL_THICKNESS)
+            top.assert_called_once()
+            rounded.assert_called_once()
+            dish.assert_called_once()
+            with patch.object(s, "END_DISH_ENABLED", False), \
+                 patch.object(modular, "_new_panel_body", return_value=body), \
+                 patch.object(modular, "_chamfer_finger_tips"), \
+                 patch.object(modular, "_blend_end_receivers"), \
+                 patch.object(modular, "_round_end_receiver_corners"), \
+                 patch.object(modular, "_cut_endwall_top"), \
+                 patch.object(modular, "_round_endwall_top"), \
+                 patch.object(modular, "_dish_endwall") as disabled, \
+                 patch.object(modular, "_cut_rectangles"):
+                modular._end_panel_body(model)
+            disabled.assert_not_called()
 
             outline = modular._outline_points(100, s.PANEL_HEIGHT, [(10, 18)],
                                                s.PANEL_HEIGHT, True, True)
             index = outline.index((100+s.PANEL_THICKNESS, s.PANEL_HEIGHT))
             self.assertEqual(outline[index+1], (100+s.PANEL_THICKNESS, 0))
+            sys.modules.pop("src.assembly.modular", None)
+            sys.modules.pop("src.assembly.layer", None)
+
+    def test_swoop_heights_and_protected_dish_footprints(self):
+        length = s.LAYER_WIDTH-2*s.CORNER_COLUMN_LENGTH
+        centers = tuple((s.LAYER_WIDTH/2+(index-1)
+                         *(s.SWIM_LANE_CLEAR_WIDTH+s.DIVIDER_PANEL_THICKNESS))
+                        -s.CORNER_COLUMN_LENGTH for index in range(3))
+        self.assertAlmostEqual(endwall_height(0, length), s.PANEL_HEIGHT)
+        self.assertAlmostEqual(endwall_height(length/2, length)
+                               +s.FLOOR_THICKNESS, s.END_PANEL_CENTER_TOP_Z)
+        self.assertAlmostEqual(endwall_height(centers[0], length),
+                               endwall_height(centers[2], length))
+        dishes = endwall_dishes(length, centers)
+        self.assertEqual(len(dishes), 4)
+        for x0, y0, x1, y1 in dishes:
+            self.assertLess(x0, x1)
+            self.assertLess(y0, y1)
+            self.assertLessEqual(y1, min(endwall_height(x0, length),
+                                         endwall_height(x1, length)))
+            for center in centers:
+                self.assertTrue(x1 <= center-s.END_RECEIVER_LOCAL_THICKNESS/2
+                                or x0 >= center+s.END_RECEIVER_LOCAL_THICKNESS/2)
+        with patch.object(s, "END_DISH_DEPTH", 0.61):
+            with self.assertRaisesRegex(ValueError, "dish depth"):
+                endwall_dishes(length, centers)
+
+    def test_dish_cutter_is_rejected_if_it_exceeds_minimum_thickness(self):
+        adsk = types.ModuleType("adsk")
+        core = types.ModuleType("adsk.core")
+        fusion = types.ModuleType("adsk.fusion")
+        adsk.core, adsk.fusion = core, fusion
+        core.ValueInput = types.SimpleNamespace(createByReal=lambda value: value)
+        with patch.dict(sys.modules, {"adsk": adsk, "adsk.core": core,
+                                      "adsk.fusion": fusion}):
+            modular = importlib.import_module("src.assembly.modular")
+            model = MagicMock()
+            model.root.sketches.add.return_value.profiles.count = 1
+            lofts = model.root.features.loftFeatures
+            feature = lofts.add.return_value
+            feature.bodies.count = 1
+            cutter = feature.bodies.item.return_value
+            cutter.isSolid = True
+            cutter.boundingBox.minPoint.x = 0.0
+            cutter.boundingBox.minPoint.y = 0.0
+            cutter.boundingBox.minPoint.z = 0.0
+            cutter.boundingBox.maxPoint.x = 1.0
+            cutter.boundingBox.maxPoint.y = 1.0
+            cutter.boundingBox.maxPoint.z = 0.061
+            with patch.object(modular, "endwall_dishes",
+                              return_value=((0, 0, 10, 10),)):
+                with self.assertRaisesRegex(RuntimeError, "protected bounds or depth"):
+                    modular._dish_endwall(model, MagicMock(), 10, ())
+            model.root.features.combineFeatures.add.assert_not_called()
             sys.modules.pop("src.assembly.modular", None)
             sys.modules.pop("src.assembly.layer", None)
 

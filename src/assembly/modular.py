@@ -11,6 +11,9 @@ from ..geometry.modular import (
     butterfly_profile,
     corner_column_geometry,
     corner_key_rectangles,
+    endwall_dishes,
+    endwall_height,
+    endwall_profile,
     finger_tenons,
     foundation_profile,
     longitudinal_profile,
@@ -557,6 +560,106 @@ def _round_end_receiver_corners(model, body, centers):
         raise RuntimeError("Could not round the exposed endwall receiver corners")
 
 
+def _cut_endwall_top(model, body, length):
+    profile = endwall_profile(length)
+    curved = [piece for piece in profile if piece[1] is not None]
+    sketch = model.root.sketches.add(
+        model.plane(model.root.xYConstructionPlane, -0.05))
+    lines, arcs = sketch.sketchCurves.sketchLines, sketch.sketchCurves.sketchArcs
+    for first, middle, last in curved:
+        arcs.addByThreePoints(model.point(*first), model.point(*middle),
+                              model.point(*last))
+    lines.addByTwoPoints(model.point(*curved[-1][2]),
+                         model.point(*curved[0][0]))
+    model.extrude(sketch, S.END_RECEIVER_LOCAL_THICKNESS+0.1,
+                  model.ops.CutFeatureOperation, [body])
+
+
+def _round_endwall_top(model, body, length, centers):
+    radius = S.END_PANEL_UPPER_RADIUS
+    if not 0 < radius < S.END_PANEL_THICKNESS/2:
+        raise ValueError("Invalid endwall upper-edge radius")
+    edges = adsk.core.ObjectCollection.create()
+    protected = S.END_RECEIVER_LOCAL_THICKNESS/2+radius
+    for edge in body.edges:
+        bounds = edge.boundingBox
+        point = edge.pointOnEdge
+        x, y = point.x*10, point.y*10
+        if (abs(bounds.minPoint.z*10-S.END_PANEL_THICKNESS) > 0.002
+                or abs(bounds.maxPoint.z*10-S.END_PANEL_THICKNESS) > 0.002
+                or not 0 < x < length
+                or abs(y-endwall_height(x, length)) > 0.002
+                or any(bounds.minPoint.x*10 < center+protected
+                       and bounds.maxPoint.x*10 > center-protected
+                       for center in centers)):
+            continue
+        edges.add(edge)
+    if not edges.count:
+        raise RuntimeError("No safe exposed endwall top edges found for rounding")
+    fillets = model.root.features.filletFeatures
+    feature_input = fillets.createInput()
+    if not feature_input.edgeSetInputs.addConstantRadiusEdgeSet(
+            edges, model.val(radius), True):
+        raise RuntimeError("Could not define endwall upper-edge fillets")
+    if not fillets.add(feature_input):
+        raise RuntimeError("Could not round the endwall upper edges")
+
+
+def _dish_endwall(model, body, length, centers):
+    for x0, y0, x1, y1 in endwall_dishes(length, centers):
+        cx, cy = (x0+x1)/2, (y0+y1)/2
+        rx, ry = (x1-x0)/2, (y1-y0)/2
+        lofts = model.root.features.loftFeatures
+        loft_input = lofts.createInput(model.ops.NewBodyFeatureOperation)
+        sketches = []
+        for scale, fraction in ((1.0, 0.0), (0.75, 0.25), (0.45, 0.70)):
+            sketch = model.root.sketches.add(
+                model.plane(model.root.xYConstructionPlane,
+                            S.END_DISH_DEPTH*fraction))
+            ellipse = sketch.sketchCurves.sketchEllipses.add(
+                model.point(cx, cy), model.point(cx+rx*scale, cy),
+                model.point(cx, cy+ry*scale))
+            if not ellipse or sketch.profiles.count != 1:
+                raise RuntimeError("Could not define endwall dish profile")
+            if not loft_input.loftSections.add(sketch.profiles.item(0)):
+                raise RuntimeError("Could not add endwall dish loft section")
+            sketches.append(sketch)
+        tip_sketch = model.root.sketches.add(
+            model.plane(model.root.xYConstructionPlane, S.END_DISH_DEPTH))
+        tip = tip_sketch.sketchPoints.add(model.point(cx, cy))
+        tip_section = loft_input.loftSections.add(tip)
+        if not tip_section or not tip_section.setPointTangentEndCondition(
+                adsk.core.ValueInput.createByReal(1.0)):
+            raise RuntimeError("Could not define smooth endwall dish tip")
+        sketches.append(tip_sketch)
+        tool_feature = lofts.add(loft_input)
+        if not tool_feature or tool_feature.bodies.count != 1:
+            raise RuntimeError("Could not create a single endwall dish cutter")
+        tool = tool_feature.bodies.item(0)
+        bounds = tool.boundingBox
+        tolerance = 0.002
+        if (not tool.isSolid
+                or bounds.maxPoint.z*10 > S.END_DISH_DEPTH+1e-7
+                or S.END_PANEL_THICKNESS-bounds.maxPoint.z*10
+                < S.END_DISH_MIN_WALL-1e-7
+                or bounds.minPoint.z*10 < -tolerance
+                or bounds.minPoint.x*10 < x0-tolerance
+                or bounds.maxPoint.x*10 > x1+tolerance
+                or bounds.minPoint.y*10 < y0-tolerance
+                or bounds.maxPoint.y*10 > y1+tolerance):
+            raise RuntimeError("Endwall dish exceeds its protected bounds or depth")
+        tools = adsk.core.ObjectCollection.create()
+        tools.add(tool)
+        combines = model.root.features.combineFeatures
+        cut = combines.createInput(body, tools)
+        cut.operation = model.ops.CutFeatureOperation
+        cut.isKeepToolBodies = False
+        if not combines.add(cut):
+            raise RuntimeError("Could not cut endwall dish")
+        for sketch in sketches:
+            sketch.isVisible = False
+
+
 def _panel_occurrence(model, name, x, y, z, rotation, build):
     occurrence = _component(model.root, name, x, y, z, rotation)
     previous = model.root
@@ -814,6 +917,10 @@ def _end_panel_body(model):
         model, receiver_cuts, S.END_RECEIVER_LOCAL_THICKNESS-S.END_PANEL_THICKNESS,
         [body], sketch_z=S.END_PANEL_THICKNESS,
     )
+    _cut_endwall_top(model, body, length)
+    _round_endwall_top(model, body, length, centers)
+    if S.END_DISH_ENABLED:
+        _dish_endwall(model, body, length, centers)
     openings = []
     lane_width = S.SWIM_LANE_CLEAR_WIDTH
     divider_local = tuple(

@@ -327,6 +327,57 @@ def longitudinal_profile(start, end, length=S.ASSEMBLED_LENGTH,
     return tuple(clipped)
 
 
+def endwall_profile(length=None, flat=None, center_z=None):
+    """Return the common endwall top in panel-local coordinates."""
+    length = S.LAYER_WIDTH-2*S.CORNER_COLUMN_LENGTH if length is None else length
+    flat = S.END_PANEL_TOP_FLAT if flat is None else flat
+    center_z = S.END_PANEL_CENTER_TOP_Z if center_z is None else center_z
+    return longitudinal_profile(
+        0, length, length=length, high=S.PANEL_HEIGHT,
+        low=center_z-S.FLOOR_THICKNESS, shoulder=flat,
+        transition=length/2-flat)
+
+
+def endwall_height(x, length=None):
+    """Evaluate the same arcs used by the endwall sketch."""
+    profile = endwall_profile(length)
+    if not profile[0][0][0] <= x <= profile[-1][2][0]:
+        raise ValueError("Endwall intersection is outside the panel")
+    for first, middle, last in profile:
+        if first[0]-1e-8 <= x <= last[0]+1e-8:
+            if middle is None:
+                return first[1]
+            return _arc_height(first, middle, last, x)
+    raise ValueError("Endwall profile does not cover the intersection")
+
+
+def endwall_dishes(length, centers):
+    """Return disjoint ellipse bounds, keeping receiver backings and edges intact."""
+    depth = S.END_DISH_DEPTH
+    if (depth <= 0 or S.END_DISH_MIN_WALL <= 0
+            or S.END_PANEL_THICKNESS-depth < S.END_DISH_MIN_WALL-1e-9
+            or min(S.END_DISH_SIDE_MARGIN, S.END_DISH_BOTTOM_MARGIN,
+                   S.END_DISH_TOP_MARGIN) <= 0):
+        raise ValueError("Invalid endwall dish depth or protected margins")
+    margin = S.END_DISH_SIDE_MARGIN
+    half_receiver = S.END_RECEIVER_LOCAL_THICKNESS/2
+    boundaries = (0, *centers, length)
+    if (tuple(sorted(centers)) != tuple(centers)
+            or any(not 0 < center < length for center in centers)):
+        raise ValueError("Invalid endwall receiver centers")
+    dishes = []
+    for index, (left, right) in enumerate(zip(boundaries, boundaries[1:])):
+        x0 = left+margin+(half_receiver if index else 0)
+        x1 = right-margin-(half_receiver if index < len(centers) else 0)
+        top = min(endwall_height(x0, length), endwall_height(x1, length),
+                  endwall_height(min(max(length/2, x0), x1), length))
+        y0, y1 = S.END_DISH_BOTTOM_MARGIN, top-S.END_DISH_TOP_MARGIN
+        if x1 <= x0 or y1 <= y0:
+            raise ValueError("Protected margins leave no room for an endwall dish")
+        dishes.append((x0, y0, x1, y1))
+    return tuple(dishes)
+
+
 def fits_bed(width, length, bed_x=S.PRINTER_BED_X,
              bed_y=S.PRINTER_BED_Y, margin=0.0):
     """Check a rectangular part against a bed, allowing a 90-degree rotation."""
