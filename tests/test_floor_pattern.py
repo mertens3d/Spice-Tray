@@ -2,7 +2,7 @@ import math
 import random
 import unittest
 
-from src.geometry.floor_pattern import rib_polygons
+from src.geometry.floor_pattern import opening_centers, rib_polygons, rounded_diamond_corners
 
 
 def inside(point, polygon):
@@ -17,6 +17,55 @@ def inside(point, polygon):
 
 
 class FloorPatternTests(unittest.TestCase):
+    def test_subtractive_openings_are_centered_and_cover_boundaries(self):
+        length, width = 170.325, 222.25
+        centers = list(opening_centers(length,width,3,16.5))
+        rounded = {(round(x,6),round(y,6)) for x,y in centers}
+        self.assertEqual(len(centers),len(rounded))
+        for x,y in centers:
+            self.assertIn((round(length-x,6),round(y,6)),rounded)
+            self.assertIn((round(x,6),round(width-y,6)),rounded)
+        self.assertTrue(any(x < 0 for x,y in centers))
+        self.assertTrue(any(x > length for x,y in centers))
+        self.assertTrue(any(y < 16.5/math.sqrt(2) for x,y in centers))
+        self.assertTrue(any(y > width-16.5/math.sqrt(2) for x,y in centers))
+        pitch = 19.5*math.sqrt(2)
+        for x,y in centers:
+            for value in ((x-length/2)+(y-width/2),(x-length/2)-(y-width/2)):
+                self.assertAlmostEqual(value/pitch-math.floor(value/pitch),0.5)
+
+    def test_rounded_opening_has_true_one_mm_corner_radius(self):
+        corners = rounded_diamond_corners(0,0,16.5,1)
+        self.assertEqual(len(corners),4)
+        for a,mid,b in corners:
+            chord = math.dist(a,b)
+            self.assertAlmostEqual(chord,math.sqrt(2))
+            self.assertAlmostEqual(math.dist(a,mid),2*math.sin(math.pi/8))
+            self.assertAlmostEqual(math.dist(mid,b),2*math.sin(math.pi/8))
+        with self.assertRaises(ValueError):
+            rounded_diamond_corners(0,0,16.5,9)
+
+    def test_subtractive_pattern_covers_openings_throughout_footprint(self):
+        length, width, pitch = 170.325, 222.25, 19.5
+        centers = {(round(x,6),round(y,6)) for x,y in
+                   opening_centers(length,width,3,16.5)}
+        randomizer = random.Random(136)
+        points = [(randomizer.uniform(0,length),randomizer.uniform(0,width))
+                  for _ in range(5000)]
+        points.extend((x,y) for x in (0,0.01,length-0.01,length)
+                      for y in (0,0.01,width/2,width-0.01,width))
+        for x,y in points:
+            u = ((x-length/2)+(y-width/2))/math.sqrt(2)
+            v = ((x-length/2)-(y-width/2))/math.sqrt(2)
+            cu = (math.floor(u/pitch)+0.5)*pitch
+            cv = (math.floor(v/pitch)+0.5)*pitch
+            du,dv = abs(u-cu),abs(v-cv)
+            if du <= 8.25 and dv <= 8.25 and (
+                    max(du-7.25,0)**2+max(dv-7.25,0)**2 <= 1):
+                center = (length/2+(cu+cv)/math.sqrt(2),
+                          width/2+(cu-cv)/math.sqrt(2))
+                self.assertIn(tuple(round(c,6) for c in center),centers)
+
     def test_both_families_cover_entire_field_without_missing_partial_ribs(self):
         x0, x1, y0, y1 = 2.95, 170.325, 2.95, 219.3
         cx, cy = 170.325/2, 222.25/2

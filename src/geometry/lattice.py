@@ -1,7 +1,8 @@
 import math
+import time
 import adsk.core
 from .. import config as S
-from .floor_pattern import estimate_open_area, rib_polygons
+from .floor_pattern import opening_centers, rounded_diamond_corners
 from .wall_pattern import side_circles, end_circles
 
 
@@ -85,45 +86,64 @@ def cut_perimeter_lattice(m, axis, coordinate, span, direction):
 
 
 def create_floor(m):
-    """Create a 45-degree diamond lattice with no continuous floor skin."""
+    """Cut rounded diamonds from a separate slab, then join protected structure."""
     if S.RIB_WIDTH <= 0 or S.RIB_DEPTH <= 0:
         raise ValueError('RIB_WIDTH and RIB_DEPTH must be positive')
     if not 15 <= S.FLOOR_CLEAR_OPENING <= 20:
         raise ValueError('FLOOR_CLEAR_OPENING must be between 15 and 20 mm')
 
+    protected = m.root.bRepBodies.item(0)
+    slab_sketch = m.rounded_left_end_rect(0,0,S.HALF_LENGTH,S.LAYER_WIDTH,0,S.CORNER_RADIUS)
+    slab = m.extrude(slab_sketch,S.RIB_DEPTH,m.ops.NewBodyFeatureOperation).bodies.item(0)
+    centers = list(opening_centers(S.HALF_LENGTH,S.LAYER_WIDTH,S.RIB_WIDTH,S.FLOOR_CLEAR_OPENING))
     if m.tracker:
-        m.tracker.stage(
-            "Diamond lattice sketch generation",
-            "Generating diamond lattice sketches",
-        )
-
-    x0 = S.LAYER_WALL - 0.05
-    x1 = S.HALF_LENGTH
-    y0 = S.LAYER_WALL - 0.05
-    y1 = S.LAYER_WIDTH - S.LAYER_WALL + 0.05
-
-    ribs = list(rib_polygons(x0, x1, y0, y1, S.RIB_WIDTH, S.FLOOR_CLEAR_OPENING,
-                             (S.HALF_LENGTH/2, S.LAYER_WIDTH/2)))
-    for index, (_, _, points) in enumerate(ribs, 1):
+        m.tracker.stage("Diamond lattice sketch generation","Generating rounded floor openings",
+                        maximum=len(centers))
+        if m.tracker.cancelled:
+            raise RuntimeError("SpiceTray run cancelled by user")
+    sketch = m.root.sketches.add(m.root.xYConstructionPlane)
+    sketch.isComputeDeferred = True
+    for index, (x,y) in enumerate(centers,1):
         if m.tracker:
-            m.tracker.item(index, f"Generating diamond lattice - rib {index} of {len(ribs)}",
+            m.tracker.item(index, f"Generating rounded floor opening {index} of {len(centers)}",
                            "Diamond lattice sketch generation")
             if m.tracker.cancelled:
                 raise RuntimeError("SpiceTray run cancelled by user")
-        sk = m.root.sketches.add(m.root.xYConstructionPlane)
-        m.polygon(sk, [m.point(x, y) for x, y in points])
-        m.extrude(sk, S.RIB_DEPTH, m.ops.JoinFeatureOperation)
-
-
-def floor_open_area_metrics():
-    centers = [S.LAYER_WALL + i*S.SWIM_LANE_CLEAR_WIDTH +
-               (i-0.5)*S.INTERIOR_DIVIDER_THICKNESS
-               for i in range(1, S.SWIM_LANE_COUNT)]
-    return estimate_open_area(
-        S.HALF_LENGTH, S.LAYER_WIDTH, S.CORNER_RADIUS, S.LAYER_WALL,
-        S.SEAM_BEAM_WIDTH, centers,
-        S.INTERIOR_DIVIDER_THICKNESS+2*S.DIVIDER_BASE_FILLET_RADIUS,
-        S.DIVIDER_BASE_FILLET_RADIUS+0.05,
-        S.RIB_WIDTH, S.FLOOR_CLEAR_OPENING,
-        end_base_width=S.PERIMETER_BASE_EXTENSION,
-    )
+        corners = rounded_diamond_corners(x,y,S.FLOOR_CLEAR_OPENING,S.FLOOR_OPENING_CORNER_RADIUS)
+        for i,(a,mid,b) in enumerate(corners):
+            sketch.sketchCurves.sketchArcs.addByThreePoints(m.point(*a),m.point(*mid),m.point(*b))
+            sketch.sketchCurves.sketchLines.addByTwoPoints(m.point(*b),m.point(*corners[(i+1)%4][0]))
+    if m.tracker:
+        m.tracker.log.operation_start("Diamond lattice sketch generation","Compute rounded opening sketch and profiles")
+        adsk.doEvents()
+    started = time.monotonic()
+    sketch.isComputeDeferred = False
+    profile_count = sketch.profiles.count
+    if m.tracker:
+        m.tracker.log.operation_complete("Diamond lattice sketch generation","Compute rounded opening sketch and profiles",
+                                         time.monotonic()-started)
+        if m.tracker.cancelled:
+            raise RuntimeError("SpiceTray run cancelled by user")
+    if profile_count != len(centers):
+        raise RuntimeError(f"Expected {len(centers)} floor opening profiles, found {profile_count}")
+    cut = m.extrude(sketch,S.RIB_DEPTH,m.ops.CutFeatureOperation,[slab])
+    tools = adsk.core.ObjectCollection.create()
+    for body in cut.bodies:
+        tools.add(body)
+    if tools.count == 0:
+        raise RuntimeError("Floor cut did not return any slab bodies")
+    if m.tracker:
+        m.tracker.stage("Final body assembly","Joining perforated floor to protected structure")
+        m.tracker.log.operation_start("Boolean operations","Join perforated floor to structure")
+        adsk.doEvents()
+    started = time.monotonic()
+    combines = m.root.features.combineFeatures
+    combine_input = combines.createInput(protected,tools)
+    combine_input.operation = m.ops.JoinFeatureOperation
+    combine_input.isKeepToolBodies = False
+    if not combines.add(combine_input):
+        raise RuntimeError("Could not join the perforated floor to the structure")
+    if m.tracker:
+        m.tracker.log.operation_complete("Boolean operations","Join perforated floor to structure",
+                                         time.monotonic()-started)
+        adsk.doEvents()

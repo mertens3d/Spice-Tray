@@ -15,27 +15,34 @@ def validate_circles(circles, xmin, xmax, zmin, zmax, ligament):
 
 
 def side_circles():
-    circles = [(S.HALF_LENGTH/2+x,z,r) for x,z,r in S.SIDE_CIRCLES]
-    return validate_circles(circles, S.CORNER_POST_LENGTH,
+    circles = list(S.SIDE_CIRCLES)
+    validate_circles(circles, S.CORNER_POST_LENGTH,
                             S.HALF_LENGTH-S.CORNER_POST_LENGTH,
-                            S.RIB_DEPTH+S.DIVIDER_BASE_FILLET_RADIUS+S.WALL_OPENING_LIGAMENT,
-                            S.DEPTH-S.TOP_RAIL-S.WALL_OPENING_LIGAMENT,
+                            S.RIB_DEPTH+S.DIVIDER_BASE_FILLET_RADIUS+S.STRUCTURAL_OPENING_MARGIN,
+                            S.DEPTH-S.TOP_RAIL-S.STRUCTURAL_OPENING_MARGIN,
                             S.WALL_OPENING_LIGAMENT)
+    left = S.STRAP_SLOT_CENTER_X-S.STRAP_REINFORCEMENT_WIDTH/2
+    right = S.STRAP_SLOT_CENTER_X+S.STRAP_REINFORCEMENT_WIDTH/2
+    for x,z,r in circles:
+        dx = max(left-x,0,x-right)
+        dz = max(S.STRAP_REINFORCEMENT_BOTTOM-z,0,z-S.DEPTH)
+        if math.hypot(dx,dz) < r+S.WALL_OPENING_LIGAMENT-1e-8:
+            raise ValueError("Side perforation intersects the protected strap reinforcement")
+    return circles
 
 
 def end_circles():
     circles = []
-    center_z = (S.RIB_DEPTH+S.DIVIDER_BASE_FILLET_RADIUS+S.DEPTH-S.TOP_RAIL)/2
-    for i, radii in enumerate(S.END_CIRCLE_RADII):
+    for i, pattern in enumerate(S.END_CIRCLES):
         left = S.LAYER_WALL+i*(S.SWIM_LANE_CLEAR_WIDTH+S.INTERIOR_DIVIDER_THICKNESS)
         center = left+S.SWIM_LANE_CLEAR_WIDTH/2
-        lane = [(center+offset,center_z,r) for offset,r in zip(S.END_CIRCLE_OFFSETS,radii)]
+        lane = [(center+offset,z,r) for offset,z,r in pattern]
         low = max(left+S.WALL_OPENING_LIGAMENT,S.CORNER_POST_LENGTH)
         high = min(left+S.SWIM_LANE_CLEAR_WIDTH-S.WALL_OPENING_LIGAMENT,
                    S.LAYER_WIDTH-S.CORNER_POST_LENGTH)
         circles.extend(validate_circles(lane,low,high,
-                       S.RIB_DEPTH+S.DIVIDER_BASE_FILLET_RADIUS+S.WALL_OPENING_LIGAMENT,
-                       S.DEPTH-S.TOP_RAIL-S.WALL_OPENING_LIGAMENT,
+                       S.RIB_DEPTH+S.DIVIDER_BASE_FILLET_RADIUS+S.STRUCTURAL_OPENING_MARGIN,
+                       S.DEPTH-S.TOP_RAIL-S.STRUCTURAL_OPENING_MARGIN,
                        S.WALL_OPENING_LIGAMENT))
     return circles
 
@@ -43,10 +50,9 @@ def end_circles():
 def divider_circles():
     start = S.HALF_END_WALL+S.RAISED_END_FLAT_LENGTH+S.RAISED_END_TRANSITION_LENGTH
     end = S.HALF_LENGTH-S.SEAM_BEAM_WIDTH
-    center = (start+end)/2
-    circles = [(center+x,z,r) for x,z,r in S.DIVIDER_CIRCLES]
-    return validate_circles(circles,start+S.WALL_OPENING_LIGAMENT,
-                            end-S.WALL_OPENING_LIGAMENT,
-                            S.RIB_DEPTH+S.DIVIDER_BASE_FILLET_RADIUS+S.WALL_OPENING_LIGAMENT,
+    circles = list(S.DIVIDER_CIRCLES)
+    return validate_circles(circles,start+S.STRUCTURAL_OPENING_MARGIN,
+                            end-S.STRUCTURAL_OPENING_MARGIN,
+                            S.RIB_DEPTH+S.DIVIDER_BASE_FILLET_RADIUS+S.STRUCTURAL_OPENING_MARGIN,
                             S.RIB_DEPTH+S.INTERIOR_DIVIDER_HEIGHT-S.DIVIDER_TOP_RAIL_HEIGHT,
                             S.WALL_OPENING_LIGAMENT)

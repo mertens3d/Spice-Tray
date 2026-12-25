@@ -89,3 +89,13 @@
   and elongated patterns. Updated the cumulative design specification and agent authority.
 - Ten pure-Python tests, compileall and Pylance syntax checks passed. V13.5 Fusion geometry,
   fillet creation, connectivity, clearance and physical fit remain unverified.
+
+## V13.6 — geometry review candidate
+- Preserved V13.5 in Git as `ca07b4f`; the user reports successful Fusion generation and
+  visual review of V13.5.
+- Replaced additive floor ribs with a separately cut 7.5 mm slab, R1 diamond corners and
+  a join to protected structural members. Retained centered 3 mm ribs and 16.5 mm openings.
+- Reduced the continuous upper rail to 5 mm high; added R5-profile local strap patches and
+  R0.5 wall-junction blends. Revised circular patterns with at least 4 mm between openings.
+- Fourteen pure-Python geometry tests and Python compilation passed. V13.6 Fusion execution, profile cutting,
+  blends, body connectivity, support behavior and physical fit remain unverified.

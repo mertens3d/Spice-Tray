@@ -3,6 +3,39 @@
 import math
 
 
+def opening_centers(length, width, rib_width, opening):
+    """Yield every diamond cell intersecting the rectangular half footprint."""
+    if min(length, width, rib_width, opening) <= 0:
+        raise ValueError("Floor dimensions must be positive")
+    pitch = (rib_width+opening)*math.sqrt(2)
+    half_diagonal = opening/math.sqrt(2)
+    extent = math.ceil((length+width)/pitch)+1
+    for i in range(-extent,extent+1):
+        for j in range(-extent,extent+1):
+            u, v = (i+0.5)*pitch, (j+0.5)*pitch
+            x, y = length/2+(u+v)/2, width/2+(u-v)/2
+            if (-half_diagonal < x < length+half_diagonal and
+                    -half_diagonal < y < width+half_diagonal):
+                yield x,y
+
+
+def rounded_diamond_corners(x, y, opening, radius):
+    """Return tangent and mid-arc points for a square opening with rounded corners."""
+    if opening <= 0 or not 0 < radius < opening/2:
+        raise ValueError("Invalid rounded diamond dimensions")
+    half = opening/math.sqrt(2)
+    vertices = [(x-half,y),(x,y-half),(x+half,y),(x,y+half)]
+    corners = []
+    for i, vertex in enumerate(vertices):
+        previous, following = vertices[i-1],vertices[(i+1)%4]
+        a = tuple(vertex[k]+radius*(previous[k]-vertex[k])/opening for k in (0,1))
+        b = tuple(vertex[k]+radius*(following[k]-vertex[k])/opening for k in (0,1))
+        mid = tuple(vertex[k]+(math.sqrt(2)-1)*radius*((x,y)[k]-vertex[k])/half
+                    for k in (0,1))
+        corners.append((a,mid,b))
+    return corners
+
+
 def clip_polygon(polygon, axis, boundary, keep_greater):
     """Clip a polygon to one side of an axis-aligned boundary."""
     result = []

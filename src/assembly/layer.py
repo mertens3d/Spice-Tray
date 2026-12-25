@@ -29,7 +29,7 @@ def block(m,x,y,w,d,z,h,op=None,radius=0):
     return m.extrude(m.rect(x,y,w,d,z,radius),h,op if op is not None else m.ops.JoinFeatureOperation)
 
 
-def rounded_opening(m,y,x,z,w,h,r,depth,direction=1):
+def rounded_wall_profile(m,y,x,z,w,h,r):
     s=m.wall_sketch('Y',y)
     def p(a,b):
         return s.modelToSketchSpace(adsk.core.Point3D.create(a/10,y/10,b/10))
@@ -40,7 +40,65 @@ def rounded_opening(m,y,x,z,w,h,r,depth,direction=1):
     k=r/math.sqrt(2)
     for a,b,c in [((x1-r,z0),(x1-r+k,z0+r-k),(x1,z0+r)),((x1,z1-r),(x1-r+k,z1-r+k),(x1-r,z1)),((x0+r,z1),(x0+r-k,z1-r+k),(x0,z1-r)),((x0,z0+r),(x0+r-k,z0+r-k),(x0+r,z0))]:
         arcs.addByThreePoints(p(*a),p(*b),p(*c))
-    m.wall_cut(s,'Y',direction,depth)
+    return s
+
+
+def rounded_opening(m,y,x,z,w,h,r,depth,direction=1):
+    m.wall_cut(rounded_wall_profile(m,y,x,z,w,h,r),'Y',direction,depth)
+
+
+def strap_reinforcement(m,y,direction):
+    sketch = rounded_wall_profile(
+        m,y,S.STRAP_SLOT_CENTER_X,S.STRAP_REINFORCEMENT_BOTTOM,
+        S.STRAP_REINFORCEMENT_WIDTH,S.DEPTH-S.STRAP_REINFORCEMENT_BOTTOM,
+        S.STRAP_REINFORCEMENT_RADIUS)
+    normal = adsk.core.Vector3D.create(0,0,1)
+    normal.transformBy(sketch.transform)
+    m.extrude(sketch,direction*(S.RAIL_EXTRA+0.05)/normal.y,m.ops.JoinFeatureOperation)
+
+
+def blend_strap_reinforcements(m):
+    """Round the reentrant boundary between each local patch and the side wall."""
+    left = S.STRAP_SLOT_CENTER_X-S.STRAP_REINFORCEMENT_WIDTH/2
+    right = S.STRAP_SLOT_CENTER_X+S.STRAP_REINFORCEMENT_WIDTH/2
+    bottom = S.STRAP_REINFORCEMENT_BOTTOM
+    radius = S.STRAP_REINFORCEMENT_RADIUS
+    rail_bottom = S.DEPTH-S.TOP_RAIL
+    tolerance = 0.001
+    edges = adsk.core.ObjectCollection.create()
+    for edge in m.root.bRepBodies.item(0).edges:
+        box = edge.boundingBox
+        if not any(abs(box.minPoint.y*10-y)<tolerance and abs(box.maxPoint.y*10-y)<tolerance
+                   for y in (S.LAYER_WALL,S.LAYER_WIDTH-S.LAYER_WALL)):
+            continue
+        point = edge.pointOnEdge
+        x,z = point.x*10,point.z*10
+        if not (left-tolerance <= x <= right+tolerance and
+                bottom-tolerance <= z <= rail_bottom+tolerance):
+            continue
+        straight = (abs(z-bottom)<tolerance or abs(x-left)<tolerance or abs(x-right)<tolerance)
+        curved = z <= bottom+radius+tolerance and any(
+            abs(math.hypot(x-cx,z-(bottom+radius))-radius)<tolerance
+            for cx in (left+radius,right-radius))
+        if straight or curved:
+            edges.add(edge)
+    if edges.count < 6:
+        raise RuntimeError(f"Expected strap patch blend edges on both walls; found {edges.count}")
+    if m.tracker:
+        m.tracker.stage("Curved base fillets","Blending strap reinforcement")
+        m.tracker.log.operation_start("Curved base fillets","Blend strap reinforcement into walls")
+        adsk.doEvents()
+    started = time.monotonic()
+    features = m.root.features.filletFeatures
+    feature_input = features.createInput()
+    feature_input.edgeSetInputs.addConstantRadiusEdgeSet(
+        edges,m.val(S.STRAP_REINFORCEMENT_BLEND_RADIUS),True)
+    if not features.add(feature_input):
+        raise RuntimeError("Fusion could not blend the strap reinforcements")
+    if m.tracker:
+        m.tracker.log.operation_complete("Curved base fillets","Blend strap reinforcement into walls",
+                                         time.monotonic()-started)
+        adsk.doEvents()
 
 
 def bottle(m,length):
@@ -200,7 +258,7 @@ def half(m,right=False):
         m.tracker.log.operation_start("Exterior walls and perimeter rails","Round exterior vertical corners")
     exterior=m.rounded_left_end_rect(0,0,L,W,0,S.CORNER_RADIUS)
     body=m.extrude(exterior,H,m.ops.NewBodyFeatureOperation).bodies.item(0)
-    body.name='Spice Tray V13.5 half'
+    body.name='Spice Tray V13.6 half'
     cavity=m.rounded_left_end_rect(a,t,L-a,W-2*t,H,S.CORNER_RADIUS-t)
     m.extrude(cavity,-H,m.ops.CutFeatureOperation)
     perimeter_base(m)
@@ -219,6 +277,9 @@ def half(m,right=False):
     top_inner=m.rounded_left_end_rect(rail_wall,rail_wall,L-rail_wall,
                                       W-2*rail_wall,H,S.CORNER_RADIUS-rail_wall)
     m.extrude(top_inner,-S.TOP_RAIL,m.ops.CutFeatureOperation)
+    strap_reinforcement(m,t-0.05,1)
+    strap_reinforcement(m,W-t+0.05,-1)
+    blend_strap_reinforcements(m)
     # Continuous full-width, flush-ended seam beam; no mechanical attachment.
     block(m,L-S.SEAM_BEAM_WIDTH,0,S.SEAM_BEAM_WIDTH,W,0,S.RIB_DEPTH)
     fit_stage(m,"Perimeter rails and seam beam")

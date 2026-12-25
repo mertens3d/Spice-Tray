@@ -1,56 +1,42 @@
-# SpiceTray V13.5 — geometry review handoff
+# SpiceTray V13.6 — Fusion geometry review handoff
 
 ## Status
-V13.4 is preserved at Git commit `b6830c4` and was generated and visually reviewed in Fusion
-according to the user. V13.5 is a **static-only** implementation pending Fusion execution.
-Do not slice or print yet. `DESIGN_STATE.md` is the authoritative cumulative specification;
-this handoff summarizes the changes and evidence.
+The user reports that V13.5 was generated and visually reviewed in Fusion. Its baseline is
+Git commit `ca07b4f`. V13.6 has only static validation; it is not approved for printing.
+The cumulative `DESIGN_STATE.md` is the authoritative mechanical specification.
 
 ## Changes for review
-- A full-depth, continuous U base follows the end and both longitudinal walls. Its inner
-  face is 5.05 mm inward of each 3 mm wall, with a 1.95 mm inner plan radius. A Fusion edge
-  fillet is intended to create a continuous concave R5 transition around both R10 exterior
-  corners, across the end wall and along the sides. The 0.05 mm excess provides CAD margin.
-- The 24 x 6 mm, R2.5 strap slot is now present on both sides at X=30, Z=35..41.
-- Organic circular patterns replace wall diamonds, the proposed side truss, four uniform
-  end circles and elongated divider slots. Each side has eight circles of diameter 9-14 mm;
-  each of four independent end lanes has two circles of diameter 9-14 mm; each of the
-  three dividers has eight circles of diameter 8-9 mm. Patterns are deterministic and
-  symmetrically placed along each half where practical. The exact coordinates are in
-  `DESIGN_STATE.md` and `src/config.py`.
-- Programmatic checks enforce protected opening fields and 3 mm minimum circle ligaments.
-  Divider top rail is at least 3 mm; raised ends, R5 bases and the seam beam remain solid.
-  The end-wall circles are confined to their lanes with at least 3 mm beside divider faces.
-- The nominal 8-30 mm range is constrained by existing rails and base fillets: the available
-  protected side/end field is 15.5 mm high and the protected divider field is 9 mm high.
-  Circular tops are not entirely support-free and may require bridge/support review later.
-- Floor lattice construction, centered 45-degree patterns, seam beam, visualizations and
-  progress/logging remain. The protected base reduces calculated floor-level clear length
-  from 334.65 to 324.55 mm between end bases in central lanes. Outer floor-level width is
-  42.1375 mm, giving a centered 41.275 mm square envelope only 0.43125 mm per side.
-  Rounded corners and fillets change clearance with position and height; CAD review is needed.
-- Floor through-opening area is estimated at 49.391% of the sampled footprint at 0.25 mm
-  spacing (not Fusion measured). No wall-area or material-volume comparisons were made.
+- A 7.5 mm slab is cut with 128 centered candidate rounded-diamond profiles and then joined
+  to the existing protected structure. Opening corners are R1; nominal opening width,
+  rib width and perpendicular pitch remain 16.5, 3 and 19.5 mm. The cut is restricted
+  to the slab so that it does not remove perimeter, divider-base or seam reinforcement.
+- The continuous 4 mm thick upper rail is now Z=41..46. Each strap slot retains its
+  24 x 6, R2.5 geometry and has a 34 mm wide patch spanning X=13..47 and Z=30..46.
+  The patch outline has R5 corners; its wall junction is intended to have an R0.5 fillet.
+- Revised circular patterns use unequal positions and radii, with at least 4 mm between
+  openings. There are seven per side (diameters 8-19), two in each end lane (9-16), and
+  eight per divider (8-9). Divider height limits its vertical variation. Exact coordinates,
+  exclusion zones and design dimensions are recorded in `DESIGN_STATE.md`.
+- The prior floor symmetry, perimeter R5 fillets, raised divider ends, seam beam,
+  visualization options, progress reporting and logging are retained.
+- No opening percentages or material-volume comparisons were calculated.
 
-## Validation and risks
-- Ten Python unit tests passed; Python compilation and Pylance syntax checks passed.
-- Fusion API signatures for the fillet and edge point were checked against the locally
-  installed API definitions and Autodesk's fillet example. This does not verify that Fusion
-  accepts the selected edges or creates the intended corner transitions. The script raises
-  an error if insufficient edges or no fillet feature are returned.
-- One solid body per half is checked by the script after construction, but has **not** been
-  demonstrated for V13.5. Geometry, bottle envelopes, wall openings, strap fit, rotated
-  seam, support behavior and stacking must be visually checked in Fusion.
-- If execution fails or stalls, preserve `logs/SpiceTray.log` and the previous log, and share
-  the error or last operation. The default remains one printable half; `assembled` and
-  `stacked` remain optional inspection modes.
+## Validation and outstanding risks
+- Fourteen Python geometry tests passed, including pattern symmetry, boundary coverage,
+  rounded-corner radius, circle spacing, bottom-edge variation and strap-patch exclusion.
+- Python compilation passed. Pylance checked the floor pattern and lattice syntax; its
+  file-syntax tool did not recognize three other source files.
+- Fusion must verify the 128-profile sketch/cut, separately targeted slab, join and one-solid
+  result; partial candidates may extend outside the rounded slab. Check for omitted ribs,
+  stray fragments, protected members and rotated seam alignment.
+- The R0.5 strap-patch junction fillets depend on Fusion edge selection and have not been
+  runtime-verified. Check both wall patches, slot clearance and smooth blending. Circle tops
+  may require bridging or support; do not slice or print during this review milestone.
+- Actual bottle fit, tote fit, stiffness, future attachment and stacking remain open.
+  If Fusion fails or stalls, share its error and `logs/SpiceTray.log`.
 
-## Files changed
-`AGENTS.md`, `src/config.py`, `src/assembly/layer.py`, `src/geometry/lattice.py`,
-`src/geometry/floor_pattern.py`, `src/geometry/wall_pattern.py`,
-`tests/test_wall_pattern.py`, `docs/DESIGN_STATE.md`, `docs/CHANGELOG.md`,
-`docs/HANDOFF.md`, and `docs/versions/V13.5.md`.
-
-## Decisions pending
-Review the organic appearance, actual fillet and base connectivity, bottle clearance,
-46 mm wall height, actual tote fit, stiffness, and future reversible attachment/stacking.
+## Changed files
+`src/config.py`, `src/model.py`, `src/assembly/layer.py`, `src/geometry/floor_pattern.py`,
+`src/geometry/lattice.py`, `src/geometry/wall_pattern.py`, `tests/test_floor_pattern.py`,
+`tests/test_wall_pattern.py`, `docs/DESIGN_STATE.md`, `docs/CHANGELOG.md`, `docs/HANDOFF.md`
+and `docs/versions/V13.6.md`.

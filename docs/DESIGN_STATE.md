@@ -1,6 +1,6 @@
 # SpiceTray — Canonical mechanical design specification
 
-**Design baseline:** V13.5 | **Status:** implemented geometry-review candidate; Fusion execution and printing approval pending.
+**Design baseline:** V13.6 | **Status:** geometry-review candidate; V13.6 Fusion execution and printing approval pending.
 
 ## 1. Authority and maintenance
 
@@ -43,23 +43,27 @@ All lengths are millimeters unless stated otherwise. For the reference half, X r
 | Exterior corner radius | 10 | P |
 | Inner corner radius below / at upper rail | 7 / 6 | D |
 | Protected wall end-zone length | 14 | P |
-| Upper rail height / total thickness | 12 / 4 | P |
+| Upper rail height / total thickness | 5 / 4 | R / retained |
 | Upper rail inward thickening | 1 | P |
+| Strap reinforcement width / Z limits / profile radius | 34 / 30..46 / 5 | P |
+| Strap reinforcement wall-junction blend radius | 0.5 | P, Fusion verification pending |
 | Lower rail height / nominal wall thickness | 7.5 / 3 | P |
 | Interior divider thickness | 2.5 | P |
 | Divider height above lattice | 20 | R |
 | Divider base fillet radius | 5 | R, clearance review pending |
 | Perimeter base inward extension beyond wall | 5.05 | P, includes 0.05 CAD allowance |
-| Perforation minimum ligament | 3 | R |
+| Perforation minimum ligament | 4 between openings | R |
+| Other wall field margin from base fillets and upper rail | 3 | P |
 | Divider solid top rail | at least 3 | R |
 | Interior divider solid base width | 12.5 | D |
 | Raised divider end flat / transition length | 5 / 30 | P |
 | Floor lattice rib width / depth | 3 / 7.5 | R |
 | Floor lattice clear square opening (normal to ribs) | 16.5 | R |
+| Floor opening internal corner radius | 1 | R |
 | Floor lattice angle families | +45 / -45 degrees | R |
 | Perpendicular rib pitch | 19.5 | D |
 | Axis-coordinate pitch | 19.5 sqrt(2) = 27.5772 | D |
-| Wall perforations | circular, 8-14 diameter in current layout | P |
+| Wall perforations | circular, 8-19 diameter in current layout | P |
 | Seam beam length / width / depth per half | 6 / 222.25 / 7.5 | P |
 | Strap slot length / height / corner radius | 24 / 6 / 2.5 | P, retained |
 | Strap slot Z limits | 35..41 | P |
@@ -89,31 +93,27 @@ Each interior divider is a continuous structural beam: a solid 12.5-wide base ce
 
 At the exterior end of each half, each divider rises to the same top Z as the end-wall rail. From the end-wall inner face X=3 to X=8, the top is horizontal at Z=46. From X=8 to X=38, use two tangent circular arcs transitioning to Z=27.5, horizontal at both ends. The arcs have radius 16.787162; centers (8,29.212838) and (38,44.287162). No raised feature at the mating seam. Maintain nominal divider thickness and base fillets. The raised ends stiffen the end wall without creating length compartments.
 
-The straight section has eight circular through-openings per divider, identical across all three. Its reference center X is `(38+164.325)/2 = 101.1625`. Relative X offsets, absolute Z and radii are respectively `(-52.5,19.5,4), (-37.5,20,4.5), (-22.5,20.5,4), (-7.5,20,4.5), (7.5,20,4.5), (22.5,20.5,4), (37.5,20,4.5), (52.5,19.5,4)` in millimeters. The circles are 8 or 9 mm diameter, spaced 15 mm in X, leaving at least 6 mm between their outlines. The raised transition X<=38, seam beam X>=164.325, R5 bases through Z=12.5, and top rail Z>=24.5 remain solid. Circular tops may need bridging or support; inspect the slicer only after the current visual-review gate.
+The straight section has eight circular through-openings per divider, identical across all three. Absolute `(X,Z,radius)` triples are `(48,20,4), (62,20,4.5), (79,20.5,4), (94,20,4.5), (110,20,4), (125,20,4.5), (141,20.5,4), (155,20,4.5)`. The circles are 8 or 9 mm diameter; vertical variation is limited by the protected 9 mm field Z=15.5..24.5. The raised transition X<=38, seam beam X>=164.325, R5 bases through Z=12.5, and top rail Z>=24.5 remain solid. Circular tops may need bridging or support; inspect the slicer only after the current visual-review gate.
 
 ## 7. Floor lattice
 
-Open through-hole floor, no continuous skin. Two intersecting families of straight 3 mm wide, 7.5 mm deep ribs at +45 and -45 degrees in XY. Square clear openings have 16.5 mm sides measured perpendicular to ribs. Center the pattern about both half-footprint centerlines, with a rib intersection at the center. Centerline equations:
+Open through-hole floor, no continuous skin. Begin with a separate 7.5 mm solid slab and subtract rounded square/diamond openings. Two intersecting families of nominal 3 mm wide ribs remain at +45 and -45 degrees in XY. Openings have nominal 16.5 mm square sides measured perpendicular to ribs before corner rounding, with R1 internal corners; clear width remains 16.5 along the straight sides and the material becomes thicker near rounded corners. Center the pattern about both half-footprint centerlines, with a rib intersection at the center. Rib centerline equations:
 
 `x-cx +/- (y-cy) = k * 19.5 * sqrt(2)` for integer k, where `cx=85.1625`, `cy=111.125`.
 
-Generate complete families before clipping; retain partial boundary ribs and connect them to protected structures. The underlying pattern is mirror-symmetric about both centerlines and compatible with 180-degree assembly. Protected regions may alter the visible openings. Do not omit partial cells or leave unintended oversized holes, isolated ribs or disconnected fragments. Floor underside remains flat at Z=0. All ribs must connect to continuous perimeter, divider bases or seam beam through solid joints.
-
-V13.4 estimated through-opening area: 19,364.625 mm² / sampled exterior footprint 37,795.0625 mm² = 51.236%, using 0.25 mm sampling including protected bases and perimeter. This is a reference estimate, not a required exact percentage or CAD measurement. Compare future versions using the same denominator and method.
-
-V13.5's wider U-shaped protected base gives an estimated 18,667.375 mm² of through-opening area, or 49.391% of the same sampled footprint, at 0.25 mm sampling. This is a numerical estimate, not a Fusion measurement.
+Generate all opening profiles intersecting the rectangular footprint, including partial boundary cells, before clipping against the rounded slab. For V13.6 this produces 128 candidate profiles, including any that do not intersect the rounded slab itself. The cut is restricted to that separate slab; subsequently join it to the existing protected perimeter, divider bases and seam beam. The underlying pattern is mirror-symmetric about both centerlines and compatible with 180-degree assembly. Protected regions alter visible openings. Do not omit partial cells or leave unintended oversized holes, isolated ribs or disconnected fragments. Floor underside remains flat at Z=0. All ribs must connect to continuous perimeter, divider bases or seam beam through solid joints. Fusion must verify the cut, join and one-body result.
 
 ## 8. Perimeter, wall lattice and corners
 
 Continuous exterior walls on both longitudinal sides and the exterior end, with no full-height wall at the mating face. Nominal wall thickness 3. Exterior plan corner radius R10, concentric inner radius R7 below upper rail and R6 at the rail. Use solid locally reinforced corner posts; protect 14 mm end zones of each wall opening field. Preserve solid material around strap slots and seam posts. Exact post footprint beyond these dimensions remains to be documented/verified.
 
-Upper rail: continuous around the exterior perimeter, Z=34..46, total thickness 4 (1 mm inward thickening). Lower rail: Z=0..7.5, nominal wall thickness 3 plus local base beams. Both rails must join continuously through corners; raised divider ends connect to the end-wall upper rail. Avoid protrusions, gaps and disconnected pieces.
+Upper rail: continuous around the exterior perimeter, Z=41..46, total thickness 4 (1 mm inward thickening). Lower rail: Z=0..7.5, nominal wall thickness 3 plus local base beams. Both rails must join continuously through corners; raised divider ends connect to the end-wall upper rail. At each strap slot, add a 34-wide, Z=30..46, R5 rounded XZ patch, with the same 4 mm total thickness as the rail; blend its reentrant perimeter into the nominal wall using R0.5. The patch extends X=13..47 and joins the upper rail. The patch/fillet and slot structural performance require Fusion and physical review.
 
-V13.5 supersedes wall diamonds, proposed triangular trusses, uniform end circles and elongated divider openings with deterministic irregular circular perforations. Each circle is at least 3 mm from every other circle and protected field edge. Nominal requested diameters are 8-30 where space permits; the existing vertical budget restricts current circles to 8-14. Preserve the upper/lower rails, R5 fillets, 14 mm corner and seam posts, strap material, raised divider transitions, and 3 mm additional clearance beside end-wall divider faces. Treat each end lane as an independent zone. Prioritize intentional appearance, not an opening-area or volume target.
+V13.6 retains circular openings, superseding wall diamonds, proposed triangular trusses, uniform end circles and elongated divider openings. Each pair of openings has at least 4 mm ligament. Nominal requested diameters are 8-30 where space permits; the current layout uses 8-19. Preserve the upper/lower rails, R5 fillets, 14 mm corner and seam posts, strap material, raised divider transitions, and at least 3 mm additional clearance beside end-wall divider faces. Treat each end lane as an independent zone. Prioritize intentional appearance, not an opening-area or volume target.
 
-For each sidewall, circle triples `(X offset from 85.1625, Z, radius)` are `(-61,21,4.5), (-44,24,6), (-27,22,5), (-9,23.25,7), (9,23.25,7), (27,22,5), (44,24,6), (61,21,4.5)`. Both sides use the same positions. Their allowed Z field is 15.5..31 and X field is 14..156.325. The closest point to the slot bottom Z=35 is at least 4 mm below it.
+For each sidewall, absolute `(X,Z,radius)` triples are `(22,21,4.5), (40,21.7,4), (61,27.5,9.5), (84,25,8), (105,29,7), (126,26,9), (149,29,7)`. Both sides use the same positions. Allowed field is Z=15.5..38 and X=14..156.325. Before the R0.5 blend, each circle is at least 4 mm from the bounding rectangle X=13..47, Z=30..46 of the strap patch. The added blend can extend up to 0.5 mm beyond that rectangle; the actual blend and remaining margin must be inspected in Fusion.
 
-Each end lane has circles centered at its lane center Y minus and plus 10, both Z=23.25. Radii, ordered from smaller to larger Y for lanes 1..4, are `(4.5,6), (5,7), (7,5), (6,4.5)`. Clamp the permitted lane field to 14..208.25 and to 3 mm inside its divider-facing boundaries. These rules and the divider tuples above completely specify the reproducible patterns. Each cut passes through the nominal 3 mm wall.
+End-wall absolute `(Y,Z,radius)` triples, in lane order, are `(19.09375,22,4.5), (39.09375,28,8), (72.78125,29,8), (92.78125,23,6), (129.46875,25,7), (149.46875,28,8), (183.15625,27,8), (203.15625,22,4.5)`. The lane's permitted field is clamped to 14..208.25 and to 4 mm inside its divider-facing boundaries. These rules and the divider triples above specify the reproducible patterns. Each cut passes through the nominal 3 mm wall.
 
 Strap slots: one on each side per half, X center 30, Z=35..41, 24 x 6 rounded rectangles, R2.5. Each side cut depth is 4.3 mm inward from its outer wall plane, through the 4 mm upper rail. Preserve solid surrounding reinforcement and usable webbing path; physical strap fit remains unverified.
 
@@ -131,11 +131,11 @@ Nominal lateral clearance for a centered 41.275 bottle is 5.45625 per side. At f
 
 Target FDM, flat underside, no support where practical. Floor rib angle is in XY and does not itself imply an overhang; vertical wall lattice and upper rails require slicer review. Preliminary slicer starting point (not approved production settings): 0.2 mm layer height, 4 wall loops, 15% gyroid, 4 top/bottom layers. Verify thin ribs, bridges, perimeter continuity, build plate and brim fit. Favor efficient geometry and material use; no stiffness or print-time claim without evidence.
 
-Protected structure (rails, posts, divider bases/fillets, raised ends, strap reinforcement, seam beam) may be generated separately from lattice-bearing bodies, with lattice openings cut before joining. This is a preferred option, not mandatory. V13.4 currently cuts wall openings and joins clipped floor ribs individually. Use positive overlap where needed; avoid point-only or edge-only joins. Intended result: exactly one connected solid body per printable half.
+Protected structure (rails, posts, divider bases/fillets, raised ends, strap reinforcement, seam beam) is generated separately from the perforated floor slab. Cut the slab with the protected body excluded, then combine the slab and protected structure. Use positive overlap where needed; avoid point-only or edge-only joins. Intended result: exactly one connected solid body per printable half.
 
 ## 12. Acceptance and review gates
 
-Before approving geometry, verify in CAD: dimensions and coordinate placement; one connected solid per half; no missing ribs, stray corner fragments or unintended openings; continuous rails and divider bases; symmetric lattice and flush seam under rotation; correct raised-end tangency and shared top Z; no dovetails; bottle insertion and clearance including fillets, corners and straps; no interference between stacked layers. Record actual volume and opening areas when available. Before printing, verify tote dimensions, loaded stack, attachment/stacking design, tolerances, slicer preview and user approval. Physical prototype must establish rigidity, especially torsion and seam behavior, fit and usability.
+Before approving geometry, verify in CAD: dimensions and coordinate placement; one connected solid per half; no missing ribs, stray corner fragments or unintended openings; continuous rails and divider bases; symmetric lattice and flush seam under rotation; correct raised-end tangency and shared top Z; no dovetails; bottle insertion and clearance including fillets, corners and straps; no interference between stacked layers. Before printing, verify tote dimensions, loaded stack, attachment/stacking design, tolerances, slicer preview and user approval. Physical prototype must establish rigidity, especially torsion and seam behavior, fit and usability.
 
 ## 13. Open decisions and evidence
 
@@ -143,7 +143,7 @@ Before approving geometry, verify in CAD: dimensions and coordinate placement; o
 - Resolve 46 vs 48 wall height and final stacking engagement/lid/strap budget.
 - Confirm maximum bottle cross-section and practical insertion tolerances; assess square-bottle fillet clearance.
 - Review corner-post thickness, seam beam reinforcement, attachment hardware and stacking mechanism.
-- User reports V13.4 was generated and visually reviewed in Fusion. V13.5 Fusion generation, body count, fillet continuity, fit, slicer and physical tests remain unverified.
+- User reports V13.4 and V13.5 were generated and visually reviewed in Fusion. V13.6 Fusion generation, body count, new fillet continuity, fit, slicer and physical tests remain unverified.
 - Current milestone: Fusion visual review only. Do not slice or print yet.
 
 ## 14. Development visualization and diagnostics
@@ -152,4 +152,4 @@ Default `PART='half'`; retain `assembled` and `stacked` modes, with stack instan
 
 ## 15. Source basis
 
-Consolidated from the supplied V13.4 specification and subsequent V13.5 perimeter and organic-perforation steering. Earlier reports remain historical; keep this document cumulative as decisions change.
+Consolidated from the supplied V13.4 specification and subsequent V13.5 and V13.6 user steering. Earlier reports remain historical; keep this document cumulative as decisions change.

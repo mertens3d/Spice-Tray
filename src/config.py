@@ -137,6 +137,24 @@ END_CIRCLE_RADII = ((4.5,6.0), (5.0,7.0), (7.0,5.0), (6.0,4.5))
 DIVIDER_CIRCLES = ((-52.5,19.5,4), (-37.5,20,4.5), (-22.5,20.5,4), (-7.5,20,4.5),
                    (7.5,20,4.5), (22.5,20.5,4), (37.5,20,4.5), (52.5,19.5,4))
 
+# V13.6 dimensions and deterministic circular pattern, in millimeters.
+TOP_RAIL = 5.0
+FLOOR_OPENING_CORNER_RADIUS = 1.0
+WALL_OPENING_LIGAMENT = 4.0
+STRUCTURAL_OPENING_MARGIN = 3.0
+STRAP_REINFORCEMENT_WIDTH = 34.0
+STRAP_REINFORCEMENT_BOTTOM = 30.0
+STRAP_REINFORCEMENT_RADIUS = 5.0
+STRAP_REINFORCEMENT_BLEND_RADIUS = 0.5
+SIDE_CIRCLES = ((22,21,4.5), (40,21.7,4), (61,27.5,9.5), (84,25,8),
+                (105,29,7), (126,26,9), (149,29,7))
+END_CIRCLES = (((-10,22,4.5),(10,28,8)),
+               ((-11,29,8),(9,23,6)),
+               ((-9,25,7),(11,28,8)),
+               ((-10,27,8),(10,22,4.5)))
+DIVIDER_CIRCLES = ((48,20,4), (62,20,4.5), (79,20.5,4), (94,20,4.5),
+                   (110,20,4), (125,20,4.5), (141,20.5,4), (155,20,4.5))
+
 BOTTLE_INVENTORY_MM = {
     53.975: 7,
     57.150: 5,

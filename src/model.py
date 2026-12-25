@@ -82,7 +82,7 @@ class Model:
         arcs.addByCenterStartSweep(p(x+r,y+h-r),p(x+r,y+h),math.pi/2)
         return s
 
-    def extrude(self,s,distance,operation):
+    def extrude(self,s,distance,operation,participant_bodies=None):
         import time
         if self.tracker:
             self.tracker.log.operation_start(
@@ -97,6 +97,8 @@ class Model:
         ex=self.root.features.extrudeFeatures
         ei=ex.createInput(profiles,operation)
         ei.setDistanceExtent(False,self.val(distance))
+        if participant_bodies is not None:
+            ei.participantBodies=participant_bodies
         f=ex.add(ei)
         s.isVisible=False
         if self.tracker:
