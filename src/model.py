@@ -4,12 +4,16 @@ import math
 from . import config as S
 
 class Model:
-    def __init__(self, tracker=None, draft_run_id=None):
+    def __init__(self, tracker=None, draft_run_id=None, active_design=False):
         self.app = adsk.core.Application.get()
         self.tracker = tracker
-        self.app.documents.add(adsk.core.DocumentTypes.FusionDesignDocumentType)
+        if not active_design:
+            self.app.documents.add(adsk.core.DocumentTypes.FusionDesignDocumentType)
         self.document = self.app.activeDocument
-        if draft_run_id:
+        design = adsk.fusion.Design.cast(self.app.activeProduct)
+        if not self.document or not design:
+            raise RuntimeError("Open a Fusion design before running SpiceTray.")
+        if draft_run_id and not active_design:
             try:
                 from ..utils.drafts import mark_as_draft
                 mark_as_draft(self.document, draft_run_id)
@@ -21,7 +25,7 @@ class Model:
                 "Create and mark fresh Fusion document",
                 0.0,
             )
-        self.root = adsk.fusion.Design.cast(self.app.activeProduct).rootComponent
+        self.root = design.rootComponent
         self.ops = adsk.fusion.FeatureOperations
         self.ol = S.LENGTH + 2*S.END_WALL
         self.ow = S.WIDTH + 2*S.SIDE_WALL
@@ -31,6 +35,10 @@ class Model:
     @staticmethod
     def val(n):
         return adsk.core.ValueInput.createByReal(n/10)
+
+    @staticmethod
+    def identity_transform():
+        return adsk.core.Matrix3D.create()
 
     def plane(self, base, offset):
         if abs(offset)<1e-8: return base

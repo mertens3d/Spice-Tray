@@ -4,9 +4,9 @@ from src import config as s
 from src.geometry.modular import (
     finger_tenons,
     fits_bed,
+    longitudinal_profile,
     panel_segments,
     receiver_width,
-    side_sweep_height,
     static_clearance_summary,
     voronoi_openings,
 )
@@ -52,10 +52,41 @@ class ModularGeometryTests(unittest.TestCase):
             right_min-left_max, s.VORONOI_LIGAMENT_MIN-1e-8
         )
 
-    def test_side_sweep_has_full_height_ends_and_lower_center(self):
-        self.assertAlmostEqual(side_sweep_height(0, 100), s.PANEL_HEIGHT)
-        self.assertAlmostEqual(side_sweep_height(100, 100), s.PANEL_HEIGHT)
-        self.assertLess(side_sweep_height(50, 100), s.PANEL_HEIGHT)
+    def test_longitudinal_profile_preserves_straps_and_flat_bridges(self):
+        profile = longitudinal_profile(0, s.ASSEMBLED_LENGTH)
+        shoulder = s.STRAP_PANEL_SLOT_X+s.STRAP_REINFORCEMENT_WIDTH/2
+        self.assertGreaterEqual(s.LONGITUDINAL_SWOOP_START_X, shoulder)
+        self.assertEqual(profile[0], ((0, s.PANEL_HEIGHT), None,
+                                      (s.LONGITUDINAL_SWOOP_START_X, s.PANEL_HEIGHT)))
+        self.assertEqual(sum(middle is not None for _, middle, _ in profile), 4)
+        low = s.DIVIDER_PANEL_MAIN_TOP_Z-s.FLOOR_THICKNESS
+        for fractions, start in (
+                (s.SIDE_PANEL_SECTION_FRACTIONS, s.CORNER_COLUMN_LENGTH),
+                (s.DIVIDER_PANEL_SECTION_FRACTIONS,
+                 s.HALF_END_WALL+s.END_RECEIVER_LOCAL_THICKNESS)):
+            bridge = panel_segments(start, s.ASSEMBLED_LENGTH-start,
+                                    fractions=fractions)[1]
+            self.assertEqual(longitudinal_profile(*bridge),
+                             (((bridge[0], low), None, (bridge[1], low)),))
+
+    def test_profile_clips_inside_arcs_without_changing_their_shape(self):
+        split = s.LONGITUDINAL_SWOOP_START_X+5
+        whole = longitudinal_profile(0, s.ASSEMBLED_LENGTH)
+        left = longitudinal_profile(0, split)
+        right = longitudinal_profile(split, s.ASSEMBLED_LENGTH)
+        self.assertEqual(left[-1][2], right[0][0])
+        self.assertAlmostEqual(left[-1][2][0], split)
+        for index in (1, 2, 4, 5):
+            start, mid, end = whole[index]
+            mirror_start, mirror_mid, mirror_end = whole[6-index]
+            self.assertAlmostEqual(start[0], s.ASSEMBLED_LENGTH-mirror_end[0])
+            self.assertAlmostEqual(start[1], mirror_end[1])
+            self.assertAlmostEqual(mid[0], s.ASSEMBLED_LENGTH-mirror_mid[0])
+            self.assertAlmostEqual(mid[1], mirror_mid[1])
+            self.assertAlmostEqual(end[1], mirror_start[1])
+        with self.assertRaises(ValueError):
+            longitudinal_profile(0, 100, length=100, high=42, low=10,
+                                 shoulder=10, transition=20)
 
     def test_static_height_and_printer_bed_constraints(self):
         self.assertEqual(s.FLOOR_THICKNESS+s.PANEL_HEIGHT, 46)

@@ -10,14 +10,31 @@ class OperationTracker:
         self.log = diagnostic_log
         self.dialog = ui.createProgressDialog()
         self.dialog.isCancelButtonShown = True
-        self.dialog.isBackgroundTranslucent = True
+        self.dialog.isBackgroundTranslucent = False
         self.dialog.maximumValue = 100
         self.dialog.progressValue = 0
         self.visible = False
         self.cancelled = False
         self.start_time = time.monotonic()
+        self.selected = ()
+        self.completed = 0
 
-    def show(self, title="SpiceTray V14.0", message="Initializing"):
+    def select_groups(self, groups):
+        self.selected = tuple(groups)
+        self.completed = 0
+        self.dialog.maximumValue = max(1, len(self.selected))*100
+        self.dialog.progressValue = 0
+
+    def group_complete(self):
+        self.completed += 1
+        self.dialog.progressValue = self.completed*100
+
+    def _message(self, operation):
+        groups = ", ".join(self.selected) if self.selected else "Initializing"
+        return (f"Selected: {groups}\n{operation}\n"
+                f"Elapsed: {time.monotonic()-self.start_time:.1f}s")
+
+    def show(self, title="SpiceTray V14.2", message="Initializing"):
         self.dialog.message = message
         self.dialog.title = title
         self.dialog.show(title, message, 0, self.dialog.maximumValue)
@@ -25,20 +42,17 @@ class OperationTracker:
         adsk.doEvents()
 
     def stage(self, stage_name, operation, maximum=None):
-        if maximum is not None:
+        if maximum is not None and not self.selected:
             self.dialog.maximumValue = maximum
-        self.dialog.progressValue = 0
-        self.dialog.message = (
-            f"{operation}\nElapsed: {time.monotonic()-self.start_time:.1f}s"
-        )
+        self.dialog.message = self._message(f"{stage_name}: {operation}")
         self.log.operation_start(stage_name, operation)
         adsk.doEvents()
         self.cancelled = self.dialog.wasCancelled
 
     def item(self, value, operation, stage_name=None):
-        self.dialog.progressValue = value
-        elapsed = time.monotonic()-self.start_time
-        self.dialog.message = f"{operation}\nElapsed: {elapsed:.1f}s"
+        if not self.selected:
+            self.dialog.progressValue = value
+        self.dialog.message = self._message(operation)
         if stage_name:
             self.log.operation_start(stage_name, operation)
         adsk.doEvents()

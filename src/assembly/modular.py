@@ -7,13 +7,14 @@ import adsk.core
 from .. import config as S
 from ..geometry import lattice
 from ..geometry.modular import (
+    corner_column_geometry,
+    corner_key_rectangles,
     finger_tenons,
+    longitudinal_profile,
     panel_segments,
     static_clearance_summary,
-    side_sweep_height,
     voronoi_openings,
 )
-from ..geometry.dividers import transition_arc_points
 from . import layer as legacy
 
 
@@ -142,83 +143,48 @@ def _corner_receiver_rectangles():
     side_width = S.PANEL_THICKNESS+S.PANEL_RECEIVER_CLEARANCE
     end_width = S.END_PANEL_THICKNESS+S.PANEL_RECEIVER_CLEARANCE
     depth = S.PANEL_THICKNESS+S.PANEL_RECEIVER_CLEARANCE
-    seam_depth = S.CORNER_COLUMN_LENGTH
     end_depth = S.END_PANEL_THICKNESS+S.PANEL_RECEIVER_CLEARANCE
-    half_length = S.HALF_LENGTH
     width = S.LAYER_WIDTH
-    for x in (0, half_length-S.CORNER_COLUMN_LENGTH):
-        for y in (0, width-S.CORNER_COLUMN_WIDTH):
-            side_x = (S.CORNER_COLUMN_LENGTH-depth
-                      if x == 0 else x)
-            side_depth = depth if x == 0 else seam_depth
-            side_center = (S.PANEL_THICKNESS/2
-                           if y == 0 else width-S.PANEL_THICKNESS/2)
-            side_y = max(0, side_center-side_width/2)
-            if y != 0:
-                side_y = width-side_width
-            rectangles.append((side_x, side_y, side_depth, side_width))
-            if x == 0:
-                end_x = 0
-                end_y = (S.CORNER_COLUMN_WIDTH-end_depth if y == 0
-                         else width-S.CORNER_COLUMN_WIDTH)
-                rectangles.append((end_x, end_y, end_width, end_depth))
+    for y in (0, width-S.CORNER_COLUMN_WIDTH):
+        side_y = 0 if y == 0 else width-side_width
+        end_y = (S.CORNER_COLUMN_WIDTH-end_depth if y == 0
+                 else width-S.CORNER_COLUMN_WIDTH)
+        rectangles.append((S.CORNER_COLUMN_LENGTH-depth, side_y, depth, side_width))
+        rectangles.append((0, end_y, end_width, end_depth))
     return rectangles
 
 
-def _corner_column(model, x, y):
-    if x != 0:
-        return legacy.block(
-            model, x, y, S.CORNER_COLUMN_LENGTH,
-            S.CORNER_COLUMN_WIDTH, S.FLOOR_THICKNESS-0.05,
-            S.CORNER_COLUMN_HEIGHT+0.05,
-        )
+def _corner_column(model, x, y, operation=None):
+    operation = operation or model.ops.JoinFeatureOperation
+    inner_x, inner_y, inner_radius, center = corner_column_geometry()
     sketch = model.root.sketches.add(
-        model.plane(model.root.xYConstructionPlane,
-                    S.FLOOR_THICKNESS-0.05)
+        model.plane(model.root.xYConstructionPlane, S.FLOOR_THICKNESS)
     )
-    p = model.point
     lines = sketch.sketchCurves.sketchLines
     arcs = sketch.sketchCurves.sketchArcs
     r = S.CORNER_RADIUS
-    if y == 0:
-        arcs.addByThreePoints(
-            p(x, y+r), p(x+r-r/math.sqrt(2), y+r-r/math.sqrt(2)),
-            p(x+r, y),
-        )
-        lines.addByTwoPoints(p(x+r, y), p(x+S.CORNER_COLUMN_LENGTH, y))
-        lines.addByTwoPoints(
-            p(x+S.CORNER_COLUMN_LENGTH, y),
-            p(x+S.CORNER_COLUMN_LENGTH, y+S.CORNER_COLUMN_WIDTH),
-        )
-        lines.addByTwoPoints(
-            p(x+S.CORNER_COLUMN_LENGTH, y+S.CORNER_COLUMN_WIDTH),
-            p(x, y+S.CORNER_COLUMN_WIDTH),
-        )
-        lines.addByTwoPoints(p(x, y+S.CORNER_COLUMN_WIDTH), p(x, y+r))
-    else:
-        arcs.addByThreePoints(
-            p(x, y+S.CORNER_COLUMN_WIDTH-r),
-            p(x+r-r/math.sqrt(2), y+S.CORNER_COLUMN_WIDTH-r+r/math.sqrt(2)),
-            p(x+r, y+S.CORNER_COLUMN_WIDTH),
-        )
-        lines.addByTwoPoints(
-            p(x+r, y+S.CORNER_COLUMN_WIDTH),
-            p(x+S.CORNER_COLUMN_LENGTH, y+S.CORNER_COLUMN_WIDTH),
-        )
-        lines.addByTwoPoints(
-            p(x+S.CORNER_COLUMN_LENGTH, y+S.CORNER_COLUMN_WIDTH),
-            p(x+S.CORNER_COLUMN_LENGTH, y),
-        )
-        lines.addByTwoPoints(
-            p(x+S.CORNER_COLUMN_LENGTH, y), p(x, y)
-        )
-        lines.addByTwoPoints(
-            p(x, y), p(x, y+S.CORNER_COLUMN_WIDTH-r)
-        )
-    return model.extrude(
-        sketch, S.CORNER_COLUMN_HEIGHT+0.05,
-        model.ops.JoinFeatureOperation,
-    )
+    cx, cy = center
+
+    def p(px, py):
+        return model.point(x+px, y+py if y == 0 else y+S.CORNER_COLUMN_WIDTH-py)
+
+    def line(a, b):
+        if math.hypot(a[0]-b[0], a[1]-b[1]) > 1e-9:
+            lines.addByTwoPoints(p(*a), p(*b))
+
+    arcs.addByThreePoints(
+        p(0, r), p(r-r/math.sqrt(2), r-r/math.sqrt(2)), p(r, 0))
+    line((r, 0), (S.CORNER_COLUMN_LENGTH, 0))
+    line((S.CORNER_COLUMN_LENGTH, 0), (S.CORNER_COLUMN_LENGTH, inner_y))
+    line((S.CORNER_COLUMN_LENGTH, inner_y), (cx, inner_y))
+    arcs.addByThreePoints(
+        p(cx, inner_y),
+        p(cx-inner_radius/math.sqrt(2), cy-inner_radius/math.sqrt(2)),
+        p(inner_x, cy))
+    line((inner_x, cy), (inner_x, S.CORNER_COLUMN_WIDTH))
+    line((inner_x, S.CORNER_COLUMN_WIDTH), (0, S.CORNER_COLUMN_WIDTH))
+    line((0, S.CORNER_COLUMN_WIDTH), (0, r))
+    return model.extrude(sketch, S.CORNER_COLUMN_HEIGHT, operation)
 
 
 def _build_base(model):
@@ -228,9 +194,6 @@ def _build_base(model):
     try:
         legacy.perimeter_base(model)
         body = model.root.bRepBodies.item(0)
-        for x in (0, S.HALF_LENGTH-S.CORNER_COLUMN_LENGTH):
-            for y in (0, S.LAYER_WIDTH-S.CORNER_COLUMN_WIDTH):
-                _corner_column(model, x, y)
         for center_y in legacy.interior_divider_centers():
             base_width = (S.INTERIOR_DIVIDER_THICKNESS
                           + 2*S.DIVIDER_BASE_FILLET_RADIUS)
@@ -249,10 +212,12 @@ def _build_base(model):
         lattice.create_floor(model)
         body = model.root.bRepBodies.item(0)
         _base_slots(model, body)
+        _cut_rectangles(
+            model, corner_key_rectangles(S.CORNER_KEY_CLEARANCE),
+            -S.CORNER_KEY_DEPTH-S.CORNER_KEY_CLEARANCE,
+            [body], sketch_z=S.FLOOR_THICKNESS,
+        )
         body = model.root.bRepBodies.item(0)
-        _cut_rectangles(model, _corner_receiver_rectangles(),
-                        S.CORNER_COLUMN_HEIGHT, [body],
-                        sketch_z=S.FLOOR_THICKNESS)
         if model.root.bRepBodies.count != 1 or not body.isSolid:
             raise RuntimeError(
                 "V14 base half must remain one connected solid after receivers"
@@ -288,6 +253,8 @@ def _outline_points(length, height, tenons, top_height, left_tongue=False,
             (x, top_height(x) if callable(top_height) else top_height)
         )
     points.append((right, height if right_tongue else 0))
+    if right_tongue:
+        points.append((right, 0))
     for start, end in reversed(tenons):
         points.extend(((end, 0), (end, -S.PANEL_FINGER_DEPTH),
                        (start, -S.PANEL_FINGER_DEPTH), (start, 0)))
@@ -298,6 +265,50 @@ def _outline_points(length, height, tenons, top_height, left_tongue=False,
 def _new_panel_body(model, name, points, thickness):
     sketch = model.root.sketches.add(model.root.xYConstructionPlane)
     model.polygon(sketch, [model.point(x, y) for x, y in points])
+    feature = model.extrude(sketch, thickness, model.ops.NewBodyFeatureOperation)
+    body = feature.bodies.item(0)
+    body.name = name
+    return body
+
+
+def _new_longitudinal_panel_body(model, name, start, end, tenons, thickness,
+                                 left_tongue, right_tongue, tongue_depth):
+    profile = longitudinal_profile(start, end)
+    sketch = model.root.sketches.add(model.root.xYConstructionPlane)
+    lines = sketch.sketchCurves.sketchLines
+    arcs = sketch.sketchCurves.sketchArcs
+
+    def point(pair):
+        return model.point(pair[0]-start, pair[1])
+
+    def line(a, b):
+        if math.hypot(a[0]-b[0], a[1]-b[1]) > 1e-9:
+            lines.addByTwoPoints(point(a), point(b))
+
+    first, last = profile[0][0], profile[-1][2]
+    left = start-tongue_depth if left_tongue else start
+    right = end+tongue_depth if right_tongue else end
+    if ((left_tongue and abs(first[1]-S.PANEL_HEIGHT) > 1e-6)
+            or (right_tongue and abs(last[1]-S.PANEL_HEIGHT) > 1e-6)):
+        raise ValueError("Panel end tongues require a full-height profile")
+    line((left, 0), (left, first[1]))
+    line((left, first[1]), first)
+    for arc_start, middle, arc_end in profile:
+        if middle is None:
+            line(arc_start, arc_end)
+        else:
+            arcs.addByThreePoints(point(arc_start), point(middle), point(arc_end))
+    line(last, (right, last[1]))
+    line((right, last[1]), (right, 0))
+    previous = (right, 0)
+    for left_finger, right_finger in reversed(tenons):
+        for current in ((start+right_finger, 0),
+                        (start+right_finger, -S.PANEL_FINGER_DEPTH),
+                        (start+left_finger, -S.PANEL_FINGER_DEPTH),
+                        (start+left_finger, 0)):
+            line(previous, current)
+            previous = current
+    line(previous, (left, 0))
     feature = model.extrude(sketch, thickness, model.ops.NewBodyFeatureOperation)
     body = feature.bodies.item(0)
     body.name = name
@@ -322,16 +333,13 @@ def _blend_end_receivers(model, body, centers):
     for edge in body.edges:
         point = edge.pointOnEdge
         x, y, z = point.x*10, point.y*10, point.z*10
-        if not S.PANEL_FINGER_DEPTH < y < S.PANEL_HEIGHT-tolerance:
+        if not tolerance < y < S.PANEL_HEIGHT-tolerance:
             continue
-        if not (
-            abs(z-S.END_PANEL_THICKNESS) < tolerance
-            or abs(z-S.END_RECEIVER_LOCAL_THICKNESS) < tolerance
-        ):
+        if abs(z-S.END_PANEL_THICKNESS) >= tolerance:
             continue
         if any(abs(abs(x-center)-half_width) < tolerance for center in centers):
             edges.add(edge)
-    if edges.count < 12:
+    if edges.count < 2*len(centers):
         raise RuntimeError(
             f"Expected end receiver transition edges; found {edges.count}"
         )
@@ -378,16 +386,10 @@ def _panel_occurrence(model, name, x, y, z, rotation, build):
 
 def _side_panel(model, start, end, side, exploded):
     length = end-start
-    height = S.PANEL_HEIGHT
     tenons = finger_tenons(length)
     left_tongue = abs(start-S.CORNER_COLUMN_LENGTH) < 1e-6
     right_tongue = abs(end-(S.ASSEMBLED_LENGTH-S.CORNER_COLUMN_LENGTH)) < 1e-6
 
-    def top(x):
-        return side_sweep_height(x, length, height)
-
-    outline = _outline_points(length, height, tenons, top,
-                              left_tongue, right_tongue)
     is_outer_segment = start < 50 or end > S.ASSEMBLED_LENGTH-50
     strap_global_x = (S.STRAP_PANEL_SLOT_X if start < S.HALF_LENGTH else
                       S.ASSEMBLED_LENGTH-S.STRAP_PANEL_SLOT_X)
@@ -399,18 +401,22 @@ def _side_panel(model, start, end, side, exploded):
     rotation = _rotation_x(math.pi/2)
 
     def build():
-        body = _new_panel_body(
+        if slot_here and S.LONGITUDINAL_SWOOP_START_X < (
+                S.STRAP_PANEL_SLOT_X+S.STRAP_REINFORCEMENT_WIDTH/2):
+            raise ValueError("The sidewall swoop intersects the strap reinforcement")
+        body = _new_longitudinal_panel_body(
             model, f"Side panel {start:.2f}-{end:.2f} {side}",
-            outline, S.PANEL_THICKNESS,
+            start, end, tenons, S.PANEL_THICKNESS,
+            left_tongue, right_tongue, S.PANEL_THICKNESS,
         )
         field = (
             S.VORONOI_FIELD_MARGIN,
             S.PANEL_BOTTOM_RAIL_HEIGHT,
             length-S.VORONOI_FIELD_MARGIN,
-            height-S.SIDE_PANEL_SWEEP_DEPTH
+            S.DIVIDER_PANEL_MAIN_TOP_Z-S.FLOOR_THICKNESS
             -S.SIDE_PANEL_TOP_RAIL_HEIGHT+S.VORONOI_LIGAMENT_MIN/2,
         )
-        openings = voronoi_openings(field)
+        openings = voronoi_openings(field) if S.ENABLE_WALL_LIGHTENING else ()
         if slot_here:
             patch_x = strap_center-S.STRAP_REINFORCEMENT_WIDTH/2
             patch_y = S.STRAP_REINFORCEMENT_BOTTOM-S.FLOOR_THICKNESS
@@ -480,31 +486,31 @@ def _end_panel_body(model):
     for center in centers:
         pad = model.rect(
             center-S.END_RECEIVER_LOCAL_THICKNESS/2,
-            S.PANEL_FINGER_DEPTH,
+            0,
             S.END_RECEIVER_LOCAL_THICKNESS,
-            height-S.PANEL_FINGER_DEPTH,
+            height,
             S.END_PANEL_THICKNESS-0.05,
         )
         model.extrude(
             pad, S.END_RECEIVER_LOCAL_THICKNESS-S.END_PANEL_THICKNESS+0.05,
             model.ops.JoinFeatureOperation,
         )
+    _blend_end_receivers(model, body, centers)
     receiver_cuts = [
-        (center-S.END_RECEIVER_WIDTH/2, S.PANEL_FINGER_DEPTH,
-         S.END_RECEIVER_WIDTH, height-S.PANEL_FINGER_DEPTH)
+        (center-S.END_RECEIVER_WIDTH/2, 0,
+         S.END_RECEIVER_WIDTH, height)
         for center in centers
     ]
     _cut_rectangles(
-        model, receiver_cuts, S.END_RECEIVER_LOCAL_THICKNESS,
-        [body],
+        model, receiver_cuts, S.END_RECEIVER_LOCAL_THICKNESS-S.END_PANEL_THICKNESS,
+        [body], sketch_z=S.END_PANEL_THICKNESS,
     )
-    _blend_end_receivers(model, body, centers)
     openings = []
     lane_width = S.SWIM_LANE_CLEAR_WIDTH
     divider_local = tuple(
         center-start for center in legacy.interior_divider_centers()
     )
-    for lane in range(S.SWIM_LANE_COUNT):
+    for lane in range(S.SWIM_LANE_COUNT if S.ENABLE_WALL_LIGHTENING else 0):
         lane_left = max(
             0.0,
             S.LAYER_WALL
@@ -538,7 +544,8 @@ def _end_panel_body(model):
             height-S.END_PANEL_TOP_RAIL_HEIGHT
             -S.VORONOI_LIGAMENT_MIN/2,
         ), columns=2, rows=2))
-    _cut_panel_polygons(model, body, openings, S.END_RECEIVER_LOCAL_THICKNESS)
+    if S.ENABLE_WALL_LIGHTENING:
+        _cut_panel_polygons(model, body, openings, S.END_RECEIVER_LOCAL_THICKNESS)
     return body
 
 
@@ -552,72 +559,14 @@ def _end_panel(model, exploded=False):
     )
 
 
-def _arc_samples(start, middle, end, count=8):
-    def circle_center(a, b, c):
-        determinant = 2*(a[0]*(b[1]-c[1])+b[0]*(c[1]-a[1])
-                         +c[0]*(a[1]-b[1]))
-        if abs(determinant) < 1e-9:
-            raise ValueError("Divider transition arc points are collinear")
-        aa, bb, cc = (a[0]**2+a[1]**2, b[0]**2+b[1]**2,
-                      c[0]**2+c[1]**2)
-        return (
-            (aa*(b[1]-c[1])+bb*(c[1]-a[1])+cc*(a[1]-b[1]))/determinant,
-            (aa*(c[0]-b[0])+bb*(a[0]-c[0])+cc*(b[0]-a[0]))/determinant,
-        )
-
-    cx, cy = circle_center(start, middle, end)
-    a0 = math.atan2(start[1]-cy, start[0]-cx)
-    am = math.atan2(middle[1]-cy, middle[0]-cx)
-    a1 = math.atan2(end[1]-cy, end[0]-cx)
-    ccw = (am-a0) % (2*math.pi) <= (a1-a0) % (2*math.pi)
-    delta = (a1-a0) % (2*math.pi) if ccw else -((a0-a1) % (2*math.pi))
-    radius = math.hypot(start[0]-cx, start[1]-cy)
-    return tuple(
-        (cx+radius*math.cos(a0+delta*i/count),
-         cy+radius*math.sin(a0+delta*i/count))
-        for i in range(count+1)
-    )
-
-
-def _divider_height(global_x):
-    local_end = global_x if global_x <= S.HALF_LENGTH else S.ASSEMBLED_LENGTH-global_x
-    if local_end <= S.HALF_END_WALL+S.RAISED_END_FLAT_LENGTH:
-        return S.PANEL_HEIGHT
-    arc_start = S.HALF_END_WALL+S.RAISED_END_FLAT_LENGTH
-    arc_end = arc_start+S.RAISED_END_TRANSITION_LENGTH
-    bottom = S.DIVIDER_PANEL_MAIN_TOP_Z-S.FLOOR_THICKNESS
-    if local_end >= arc_end:
-        return bottom
-    points = transition_arc_points(
-        arc_start, S.PANEL_HEIGHT, bottom,
-        S.RAISED_END_TRANSITION_LENGTH,
-    )
-    arc1 = _arc_samples(points[0], points[1], points[2])
-    arc2 = _arc_samples(points[2], points[3], points[4])
-    sequence = arc1+arc2[1:]
-    for (x0, z0), (x1, z1) in zip(sequence, sequence[1:]):
-        if x0-1e-9 <= local_end <= x1+1e-9:
-            ratio = (local_end-x0)/(x1-x0)
-            return z0+ratio*(z1-z0)
-    return bottom
-
-
 def _divider_panel(model, start, end, divider_index, exploded):
     length = end-start
-    height = S.PANEL_HEIGHT
     tenons = finger_tenons(length)
     panel_start = S.HALF_END_WALL+S.END_RECEIVER_LOCAL_THICKNESS
     panel_end = S.ASSEMBLED_LENGTH-panel_start
     left_tongue = abs(start-panel_start) < 1e-6
     right_tongue = abs(end-panel_end) < 1e-6
 
-    def top(local_x):
-        return _divider_height(start+local_x)
-
-    outline = _outline_points(
-        length, height, tenons, top, left_tongue, right_tongue,
-        S.END_RECEIVER_LOCAL_THICKNESS,
-    )
     center_y = legacy.interior_divider_centers()[divider_index]
     rotation = _rotation_x(math.pi/2)
     y = center_y+S.DIVIDER_PANEL_THICKNESS/2
@@ -625,27 +574,29 @@ def _divider_panel(model, start, end, divider_index, exploded):
         y += 6 if divider_index % 2 == 0 else -6
 
     def build():
-        body = _new_panel_body(
+        body = _new_longitudinal_panel_body(
             model, f"Swim divider {divider_index+1} {start:.1f}-{end:.1f}",
-            outline, S.DIVIDER_PANEL_THICKNESS,
+            start, end, tenons, S.DIVIDER_PANEL_THICKNESS,
+            left_tongue, right_tongue, S.END_RECEIVER_LOCAL_THICKNESS,
         )
         circles = list(S.DIVIDER_CIRCLES)
         circles.extend(
             (S.ASSEMBLED_LENGTH-x, z, radius)
             for x, z, radius in S.DIVIDER_CIRCLES
         )
-        sketch = model.root.sketches.add(model.root.xYConstructionPlane)
-        for x, z, radius in circles:
-            if start+radius < x < end-radius:
-                point = model.point(x-start, z-S.FLOOR_THICKNESS)
-                sketch.sketchCurves.sketchCircles.addByCenterRadius(
-                    point, radius/10,
+        if S.ENABLE_WALL_LIGHTENING:
+            sketch = model.root.sketches.add(model.root.xYConstructionPlane)
+            for x, z, radius in circles:
+                if start+radius < x < end-radius:
+                    point = model.point(x-start, z-S.FLOOR_THICKNESS)
+                    sketch.sketchCurves.sketchCircles.addByCenterRadius(
+                        point, radius/10,
+                    )
+            if sketch.profiles.count:
+                model.extrude(
+                    sketch, S.DIVIDER_PANEL_THICKNESS+0.1,
+                    model.ops.CutFeatureOperation, [body],
                 )
-        if sketch.profiles.count:
-            model.extrude(
-                sketch, S.DIVIDER_PANEL_THICKNESS+0.1,
-                model.ops.CutFeatureOperation, [body],
-            )
 
     return _panel_occurrence(
         model, f"Divider {divider_index+1} {start:.1f}-{end:.1f}",

@@ -1,76 +1,56 @@
-# SpiceTray V14.0 — modular geometry-review handoff
+# SpiceTray V14.2 — selective rebuild handoff
 
 ## Status
 
-V13.6 is preserved as commit `4097024` (the previous V13.5 Git baseline remains in its
-history). V14.0 is a first modular implementation and static-review candidate only.
-A Fusion generation attempt stopped in `perimeter_base()` because its edge selector searched
-the nominal wall offset instead of the actual reinforced inner cut boundary. The selector now
-uses the measured inset; rerun the model to confirm edge collection and continue runtime
-validation. No V14 component has been fully generated, printed or physically tested. The user
-reports that V13.6 printed successfully and appeared reasonably strong;
-destructive testing was not performed.
+V13.6 is preserved in commit `4097024`, and the preceding V14.0 work is preserved in
+`dc3f4f5`. V14.2 is a partially validated implementation candidate, not print-ready. The user
+selected separately printed corner columns rather than columns fused to the floor.
 
-## Implemented
+## Implementation
 
-- Active `PART='assembled'` dispatch builds two identical 4 mm lattice base halves, the
-  second rotated 180 degrees, plus individual sidewall, endwall and divider panel
-  components. `PART='stacked'` adds three translated copies.
-- Base construction reuses the centered V13.6 diamond-opening generator and R5 perimeter
-  and divider foundations. It adds integrated corner columns, perpendicular Z-sliding
-  rectangular receiver grooves, and bottom finger slots without raising the floor top.
-- Side panels use deterministic, clipped and inset Voronoi-style polygons, configurable
-  8 mm bottom/4 mm upper rails, 8 mm bottom tenons, separate 4 mm local strap patches and
-  the retained 24 x 6 mm strap slots.
-  End panels include 5 mm local divider-receiver areas with 2.7 mm vertical grooves.
-  Divider panels retain the V13.6 circular opening coordinates when fully contained within
-  a section and absolute Z=27.5/46 swooped ends. End receiver transitions use a configurable
-  R0.5 blend.
-- Side and divider panel joints have distinct configurable break fractions. Their central
-  sections bridge the X=170.325 base seam; the two longitudinal joint sets are staggered.
-- Ghost bottles, a ghost tote, `SHOW_EXPLODED`, progress reporting and viewport recentering
-  remain available. Components are separate Fusion occurrences for individual export.
-- Pure geometry helpers cover segmentation, finger spacing, Voronoi clipping/insets,
-  side sweeps, bed fit and static clearance calculations.
+The script operates on the active design and presents group selection, select/deselect-all,
+optional direct dependencies and an unimplemented interface-validation option. The user
+manages component visibility manually in Fusion. The nine fixed groups, ownership markers and subgroup names are in
+`src/assembly/names.py`; builders are in `src/assembly/builders.py`, replacement logic in
+`src/assembly/rebuild.py`, and the command dialog in `src/utils/rebuild_dialog.py`.
+The floor is no longer fused to the separately generated column bodies. Side and divider
+center segments are grouped under `Center Bridging Panels`; bottles and tote have their own
+top-level groups. Decorative wall cuts are disabled, while strap cuts and the floor lattice
+remain. Progress uses Fusion's documented opaque native dialog and recenters after groups.
 
-## Static findings
+Only SpiceTray-owned matching groups with a single occurrence can be replaced. The replacement
+is destructive: the existing group is deleted before construction, so a failed build may
+leave it absent. Root-level affected regular/as-built joints are removed and reported, but
+not recreated. Nested joints, rigid groups, external references and timeline effects have
+not been handled or verified; do not test in a valuable design. Interface validation and
+joining hardware are not implemented. Column bodies are still housed together rather than
+being independently exportable components.
 
-- Nominal full-height usable panel height is 42 mm; a 41.275 mm bottle leaves 0.725 mm.
-- Three-layer top Z=148.0834 mm against the assumed 155 mm tote interior leaves 6.9166 mm,
-  0.9166 mm beyond the nominal 6 mm reserve. This does not validate stacking supports.
-- The 222.25 mm tray width exceeds the assumed 215.9 mm tote interior by 6.35 mm total.
-  Width was not increased or reduced because the actual tote has not been measured.
-- A 170.325 x 222.25 mm base half exceeds the nominal 220 x 220 mm printer bed by 2.25 mm,
-  before brim. This is a static fail; do not print as-is.
-- Side panel, divider panel and end panel rectangular envelopes fit the nominal bed before
-  brim and tongue details.
-- No opening percentage or material-volume calculation was made.
+Sidewalls and dividers share true-arc swoops and flat low center bridges, with full-height
+strap regions; the user reports the longitudinal walls look good in Fusion. Corner columns
+now have curved interior cutbacks and keyed feet, seam posts are removed, and endwall grooves
+are backed and extend to the bottom. Rebuild `Floor`, `Corner Columns`, and `End Walls`
+together to inspect the new interfaces. These changes have not been run in Fusion. Check
+especially for interference with the R5 foundations, receiver mating and tenon seating.
+Stacking supports and fully verified flush undersides remain outstanding. Stacked generation
+is not wired into the new entry point.
 
-## Deviations and unresolved risks
+## Validation
 
-- Divider S-curve geometry is sampled into straight profile segments for the first iteration;
-  compare its silhouette against the exact V13.6 arcs in Fusion.
-- Longitudinal section ends are butt joints retained by floor tenons and adhesive; there is
-  no section-to-section vertical interlock. Butterfly keys are not generated.
-- Stacking interfaces/supports are not modeled. Only the vertical pitch/lid clearance is
-  calculated.
-- Panel insertion order, perpendicular corner-groove alignment, end receiver fit, component
-  collision, local reinforcements, one-solid base connectivity and full assembly clearance
-  require Fusion inspection.
-- The current 220 mm bed and 215.9 mm tote dimensions are assumptions pending measurement.
+- Four focused pure-Python selection/replacement tests pass using Fusion's bundled Python.
+- `compileall` succeeds. Pylance syntax checks passed for the new orchestration modules.
+- Baseline full suite: 21 tests, two pre-existing errors in legacy wall-pattern validation
+  because V14 dimensions violate its protected field; the other 19 passed.
+- A first all-groups build in the manually cleared active design reported completion in
+  Fusion. The user reports selective and repeated rebuilds appear to work. The hardware
+  group is empty. Detailed visibility, joint, collision, slicer and physical tests remain.
+- The attempted automatic dialog reopening failed in Fusion and was removed. Restart the
+  script manually for each rebuild.
+- Eighteen focused geometry, mocked sketch, divider and selective-rebuild tests pass. These
+  do not prove Fusion sketch creation, mating or physical function.
+- Nominal base half exceeds a 220 mm printer bed by 2.25 mm; the tray exceeds the assumed
+  tote width by 6.35 mm. Measure actual equipment and tote before design approval.
 
-## Validation evidence
-
-- Pylance reported no syntax errors for the changed V14 Python modules, configuration and
-  focused tests before the latest perimeter-selector and rail parameter edits; rerun syntax
-  checks after those edits.
-- Python tests and `compileall` could not run: no Python interpreter is configured for this
-  workspace, and terminal `python` resolves only to the WindowsApps execution-alias stub.
-- No Fusion API execution, slicer inspection or V14 physical test has occurred.
-
-## Changed files
-
-`AGENTS.md`, `src/config.py`, `src/assembly/layer.py`, `src/assembly/modular.py`,
-`src/geometry/modular.py`, `src/utils/progress.py`, `tests/test_modular_geometry.py`,
-`docs/DESIGN_STATE.md`, `docs/HANDOFF.md`, `docs/CHANGELOG.md` and
-`docs/versions/V14.0.md`.
+Next: inspect the rebuilt corners, floor, endwall interfaces and Fusion timeline effects.
+Do not claim successful
+assembly, printability or physical fit on the basis of mocked tests.

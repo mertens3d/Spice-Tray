@@ -3,6 +3,7 @@
 import math
 
 from .. import config as S
+from .dividers import transition_arc_points
 
 
 def panel_segments(start, end, count=S.PANEL_SECTION_COUNT, fractions=None):
@@ -40,6 +41,52 @@ def receiver_width(tenon_thickness, clearance):
     if tenon_thickness <= 0 or clearance < 0:
         raise ValueError("Tenon thickness must be positive and clearance nonnegative")
     return tenon_thickness+clearance
+
+
+def corner_column_geometry():
+    """Return a rounded corner receiver outline and validate its keyed foot."""
+    length, width, outer_radius = (
+        S.CORNER_COLUMN_LENGTH, S.CORNER_COLUMN_WIDTH, S.CORNER_RADIUS
+    )
+    side_channel = S.PANEL_THICKNESS+S.PANEL_RECEIVER_CLEARANCE
+    end_channel = S.END_PANEL_THICKNESS+S.PANEL_RECEIVER_CLEARANCE
+    inner_x = end_channel+S.CORNER_COLUMN_RECEIVER_WEB
+    inner_y = side_channel+S.CORNER_COLUMN_RECEIVER_WEB
+    radius = min(length-inner_x, width-inner_y)
+    if (min(length, width) < outer_radius or outer_radius <= 0
+            or S.CORNER_COLUMN_RECEIVER_WEB <= 0 or radius <= 0
+            or side_channel <= 0 or end_channel <= 0):
+        raise ValueError("Invalid corner column or receiver dimensions")
+    center = (inner_x+radius, inner_y+radius)
+
+    size = S.CORNER_KEY_SIZE
+    clearance = S.CORNER_KEY_CLEARANCE
+    depth = S.CORNER_KEY_DEPTH
+    low = S.CORNER_KEY_CENTER-size/2-clearance
+    high = S.CORNER_KEY_CENTER+size/2+clearance
+    inset = S.LAYER_WALL+S.PERIMETER_BASE_EXTENSION
+    outer_distance = math.hypot(max(0, outer_radius-low),
+                                max(0, outer_radius-low))
+    inner_distance = math.hypot(max(0, center[0]-high),
+                                max(0, center[1]-high))
+    if (size <= 0 or clearance < 0 or depth <= 0
+            or depth+clearance >= S.FLOOR_THICKNESS
+            or low <= max(side_channel, end_channel)
+            or high >= min(length, width, inset, *center)
+            or outer_distance >= outer_radius
+            or inner_distance <= radius):
+        raise ValueError("Corner key or clearance does not fit the column and floor")
+    return inner_x, inner_y, radius, center
+
+
+def corner_key_rectangles(clearance=0.0):
+    corner_column_geometry()
+    if clearance < 0 or clearance > S.CORNER_KEY_CLEARANCE:
+        raise ValueError("Invalid corner key clearance")
+    size = S.CORNER_KEY_SIZE+2*clearance
+    low = S.CORNER_KEY_CENTER-size/2
+    return ((low, low, size, size),
+            (low, S.LAYER_WIDTH-low-size, size, size))
 
 
 def _clip_half_plane(polygon, nx, ny, limit):
@@ -135,13 +182,59 @@ def voronoi_openings(bounds, sites=None, inset_ratio=S.VORONOI_INSET_RATIO,
     return tuple(openings)
 
 
-def side_sweep_height(x, length, height=S.PANEL_HEIGHT,
-                      depth=S.SIDE_PANEL_SWEEP_DEPTH):
-    """Symmetric shallow parabolic swoop with full-height ends."""
-    if length <= 0 or height <= 0 or depth < 0 or depth >= height:
-        raise ValueError("Invalid side-panel sweep dimensions")
-    position = min(1.0, max(0.0, x/length))
-    return height-depth*math.sin(math.pi*position)**2
+def _arc_height(start, middle, end, x):
+    determinant = 2*(start[0]*(middle[1]-end[1])
+                     + middle[0]*(end[1]-start[1])
+                     + end[0]*(start[1]-middle[1]))
+    if abs(determinant) < 1e-9:
+        raise ValueError("Longitudinal profile arc points are collinear")
+    a, b, c = (px*px+py*py for px, py in (start, middle, end))
+    cx = (a*(middle[1]-end[1])+b*(end[1]-start[1])
+          +c*(start[1]-middle[1]))/determinant
+    cy = (a*(end[0]-middle[0])+b*(start[0]-end[0])
+          +c*(middle[0]-start[0]))/determinant
+    radius_squared = (start[0]-cx)**2+(start[1]-cy)**2
+    offset = math.sqrt(max(0.0, radius_squared-(x-cx)**2))
+    return cy+math.copysign(offset, middle[1]-cy)
+
+
+def longitudinal_profile(start, end, length=S.ASSEMBLED_LENGTH,
+                         high=S.PANEL_HEIGHT,
+                         low=S.DIVIDER_PANEL_MAIN_TOP_Z-S.FLOOR_THICKNESS,
+                         shoulder=S.LONGITUDINAL_SWOOP_START_X,
+                         transition=S.RAISED_END_TRANSITION_LENGTH):
+    """Return clipped, tangent line/arc segments in assembled X coordinates."""
+    if not (0 <= start < end <= length and 0 < low < high
+            and shoulder >= 0 and transition >= high-low
+            and 2*(shoulder+transition) <= length):
+        raise ValueError("Invalid longitudinal wall profile dimensions")
+    p0, p1, p2, p3, p4 = transition_arc_points(shoulder, high, low, transition)
+    mirror = lambda point: (length-point[0], point[1])
+    pieces = (
+        ((0, high), None, p0),
+        (p0, p1, p2),
+        (p2, p3, p4),
+        (p4, None, mirror(p4)),
+        (mirror(p4), mirror(p3), mirror(p2)),
+        (mirror(p2), mirror(p1), mirror(p0)),
+        (mirror(p0), None, (length, high)),
+    )
+    clipped = []
+    for first, middle, last in pieces:
+        left, right = max(start, first[0]), min(end, last[0])
+        if right-left <= 1e-9:
+            continue
+        if middle is None:
+            clipped.append(((left, first[1]), None, (right, last[1])))
+        else:
+            def at(x):
+                if abs(x-first[0]) < 1e-9:
+                    return first
+                if abs(x-last[0]) < 1e-9:
+                    return last
+                return (x, _arc_height(first, middle, last, x))
+            clipped.append((at(left), at((left+right)/2), at(right)))
+    return tuple(clipped)
 
 
 def fits_bed(width, length, bed_x=S.PRINTER_BED_X,

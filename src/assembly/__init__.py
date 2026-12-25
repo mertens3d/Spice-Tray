@@ -1,7 +1,5 @@
 """Tray assembly and layer geometry."""
 
-from . import layer
-
-
 def create(model):
+    from . import layer
     return layer.create(model)

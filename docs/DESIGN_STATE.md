@@ -1,9 +1,10 @@
 # SpiceTray — Canonical mechanical design specification
 
-**Design baseline:** V14.0 | **Status:** first modular geometry-review candidate. A Fusion
-generation attempt stopped at perimeter-base edge selection; the selector is corrected, but
-the updated model has not yet been rerun. Fit approval, slicing and physical testing are
-pending.
+**Design baseline:** V14.2 | **Status:** selective-rebuild implementation in progress.
+The first all-groups Fusion build reported completion; the user reports selective rebuilds
+appear to work, though detailed verification remains pending.
+It is not approved for printing or for
+use in designs with valuable external references. The V14.0 script is preserved at `dc3f4f5`.
 
 ## 1. Authority and status
 
@@ -12,6 +13,37 @@ geometry rules. `src/config.py` is the implementation parameter source; derived 
 be calculated from its inputs. `AGENTS.md` governs code architecture and validation.
 `docs/HANDOFF.md` records implementation state, deviations and evidence. Historical designs
 are archived under `docs/versions/`; V13.6 is preserved in Git as commit `4097024`.
+
+V14.2 supersedes the inherited V14.0 implementation where the two differ. Current builders
+are transitional: the selected independent corner-column strategy changes the former
+integrated column/base into separate printed parts. Do not assume the old floor and column
+connection, corrected profiles, or mating interfaces have been validated.
+
+### Selective rebuild hierarchy
+
+The fixed top-level names are `Floor`, `Corner Columns`, `Sidewalls`, `End Walls`,
+`Swim Lane Walls`, `Center Bridging Panels`, `Joining Hardware`, `Bottles`, and `Tote`.
+Floor, column, sidewall, endwall and divider groups contain `Primary` and `Mirrored`
+subgroups. The bridge group contains the central sidewall and divider sections. Bottles
+and tote reside only under their respective top-level groups. Names and ownership attributes
+are centralized in `src/assembly/names.py`; builders use shared `src/config.py` inputs.
+Floor and column mirrored occurrences reuse their primary geometry.
+
+The Fusion command uses the active design, shows existing groups and accepts any selection.
+Default behavior replaces selected owned groups only. Optional direct affected dependencies
+are added only if requested. An unowned same-name group, duplicate top-level name, or extra
+occurrence of a group prevents replacement of that group. Selected root-level regular and
+as-built joints are deleted and reported as unresolved; they are not recreated. Nested
+joints, rigid groups, external references, and timeline-dependent features are not yet
+handled safely or verified. Do not use the script in a design containing such references.
+Failed replacements can leave the old group absent; the implementation is not transactional.
+Mating-interface validation is not implemented and is reported as such.
+Restart the script manually to open the selection dialog for each rebuild.
+
+Top-level browser visibility controls cover each type, bottles, tote and all bridging panels.
+The user manages visibility manually in Fusion; primary/mirrored halves are organized beneath
+each relevant type rather than having a single global half toggle. The native opaque progress
+dialog was observed during the first Fusion build. The script does not create/close documents.
 
 Status: **R** requested, **P** provisional input, **D** derived, **A** assumption and
 **U** unresolved. A calculated or statically checked value is not proof of Fusion geometry,
@@ -30,7 +62,8 @@ half is the first rotated 180 degrees about Z and translated by `(340.65, 222.25
 Panels are modeled flat in their own component-local XY plane and transformed upright in
 the assembly; each remains a separate Fusion component for individual selection/export.
 
-Proposed assembly order: join the base halves; slide the two end panels and side panels down
+Proposed assembly order: join the base halves and separately printed corner columns; slide
+the two end panels and side panels down
 into their separate corner-column grooves and bottom slots; slide the three divider panels
 per lane down into their foundation slots and endwall grooves; apply adhesive after dry-fit.
 The order is a design rule, not a validated insertion simulation. No corner dovetails are
@@ -63,7 +96,10 @@ All dimensions are millimeters.
 | Nominal printer bed | 220 x 220 | A, Ender 3 V2 Neo |
 | Exterior plan corner radius | R10 | P, retained |
 | Inner corner radius below / at old rail | R7 / R6 | D from V13.6; panel equivalent pending |
-| Corner columns | 14 x 14 x 42 above floor | P |
+| Corner column envelope / height | 14 x 14 / 42 above floor | P, interior cut back |
+| Corner inner arc radius / receiver web | R8.75 / 2.0 minimum | P |
+| Corner locating key / engagement | 2.5 square / 2.0 deep | P |
+| Corner key clearance | 0.2 per side and at bottom | P |
 | Base perimeter inward extension | 5.05 | P, includes 0.05 CAD overlap |
 | Perimeter and divider foundation fillets | R5 | R, retained |
 | Divider foundation width | 12.5 | D |
@@ -82,8 +118,8 @@ All dimensions are millimeters.
 | Panel sections per longitudinal wall | 3 | R, first iteration |
 | Side panel joint break fractions | 0.3133 / 0.6867 of clear run | P |
 | Divider panel joint break fractions | 0.3695 / 0.6305 of clear run | P |
-| Side panel upper sweep depth | 8.0 | P |
-| Side panel sweep rule | `42 - 8*sin(pi*x/L)^2` | P |
+| Common longitudinal swoop high / low Z | 46.0 / 27.5 | P |
+| Common swoop start / span from each end | 47.0 / 30.0 | P |
 | Panel bottom rail height | 8.0 | P |
 | Side/end upper rail heights | 4.0 / 8.0 | P |
 | Side Voronoi sites / rows | 5 / 3 | P |
@@ -96,7 +132,6 @@ All dimensions are millimeters.
 | Strap reinforcement width / Z | 34 / 30..46 | P |
 | Reinforced panel thickness at strap | 4.0 | P |
 | Main divider upper Z / raised end Z | 27.5 / 46.0 | P, retained absolute profile |
-| Divider transition horizontal span | 30, from X=8 to X=38 | P |
 
 `src/config.py` keeps floor, panel, finger, receiver, column, fillet, sweep, Voronoi,
 structural support, segmentation, overall size and visualization inputs independently
@@ -109,22 +144,25 @@ Retain the V13.6 centered diamond lattice and existing 3 mm rib geometry, changi
 floor depth from 7.5 to 4 mm. The floor is through-open, with no continuous skin. Generate
 the same rounded diamond opening candidates centered on both half-footprint centerlines,
 including partial boundary cells, then cut only the lattice slab and join it to the protected
-perimeter, divider foundations, corner columns and seam beam. The lattice remains symmetric
+perimeter, divider foundations and seam beam. The lattice remains symmetric
 under both centerline reflections and 180-degree half rotation. No opening-area percentage
 or material volume is calculated.
 
 Retain the continuous R5 concave perimeter transition, the R5 swim-lane foundation fillets,
 12.5 mm divider foundations and 5.05 mm perimeter inward extension. Bottom finger receivers
 are cut through the 4 mm floor inside those reinforced strips; the resting plane remains
-Z=4 with no raised receiver surface. Base-side receiver cuts are 3.25 mm wide in the panel
-thickness direction. At the exterior corner columns, side and end channels occupy distinct,
-perpendicular regions. At the center seam, longitudinal receiver channels pass through the
-seam columns so the bridge panels can span both halves.
+Z=4 with no raised receiver surface. Side and end finger receivers are 3.5 mm wide in the
+panel thickness direction, including 0.25 mm clearance on each side. At the exterior corner
+columns, side and end channels occupy distinct, perpendicular regions. The unnecessary
+center seam posts have been removed; the center bridge panels cross the seam and use floor
+finger slots.
 
-Corner columns join the protected base and extend from Z=3.95 to Z=46, with 0.05 mm overlap
-at the floor join. At the two exterior rounded corners, the column profile follows the
-existing R10 plan boundary. Verify the resulting single connected solid, fillet continuity,
-groove openings and all receiver alignment in Fusion.
+Separate corner columns start at Z=4 and extend to Z=46. Each has a 2.5 mm square key extending
+2 mm below its base, centered 6 mm from each adjacent exterior edge. A 2.9 mm square blind
+floor socket is cut from Z=4 to Z=1.8, leaving 1.8 mm of nominal floor underneath. The
+0.2 mm key clearance applies on each side and at the bottom. Rebuild both floor and columns
+when these dimensions change. The R10 exterior corner remains unchanged. Verify the keyed
+connection, R5 foundation interference and fit in Fusion; the new geometry is not yet validated.
 
 ## 5. Lanes and bottle envelope
 
@@ -145,26 +183,28 @@ tray envelope or claiming fit.
 
 ## 6. Corner columns and sidewall panels
 
-Each 14 x 14 mm corner column has a vertical rectangular groove for the side panel and a
-perpendicular groove for the end panel. Groove width is the corresponding panel thickness
-plus 0.25 mm total clearance. Panels descend along Z; channels are not dovetails. Permanent
-retention is adhesive after a successful dry assembly.
+Each corner column retains its 14 x 14 mm panel-interface envelope, but removes material
+from the interior with a concave R8.75 arc centered 14 mm from the two exterior edges.
+The R10 outside arc is unchanged. The curved interior leaves a nominal 2 mm web behind each
+3.25 mm-wide side/end receiver. The web and resulting arc radius are configurable. Each
+column has perpendicular vertical rectangular grooves for the side and end panels; groove
+width is the corresponding panel thickness plus 0.25 mm total clearance. Panels descend
+along Z; channels are not dovetails. Permanent retention is adhesive after dry assembly.
 
 Sidewall panels are separate, printable components, with bottom 8 mm finger tenons on a
 22 mm pitch, 4 mm vertical engagement, and configurable 0.25 mm clearance per side. Their
-integrated upper edge follows the 8 mm downward parabolic sweep per panel section. Full-height
-ends, corner tongues and local strap regions are retained. The upper profile does not raise
-the base or reduce the nominal 42 mm full-height enclosure.
+upper edge uses the common longitudinal profile described in section 7. Full-height ends,
+corner tongues and local strap regions are retained. The upper profile does not raise
+the base or reduce the nominal 42 mm full-height clearance at the raised ends.
 
 Each side's 24 x 6 mm R2.5 strap slot is positioned at global X=30 on the first half and at
 its 180-degree counterpart on the other half, Z=35..41. The panel has a rounded 34 x 16 mm
-local patch spanning global Z=30..46, thickened locally from 3 to 4 mm. Voronoi openings
-intersecting the patch or its 4 mm structural margin are omitted. Webbing path, stress and
-clearance still require physical review.
+local patch spanning global Z=30..46, thickened locally from 3 to 4 mm. Decorative wall openings are disabled; the functional strap slot remains. Webbing path,
+stress and clearance still require physical review.
 
-For a reproducible organic pattern, create 5 x 3 sites in local panel field
-`X=12..(panel length-12), Y=8..32` at current settings. The vertical field bounds derive
-from the configurable bottom and upper rail heights, side swoop depth and ligament margin.
+For a future optional organic pattern, create 5 x 3 sites in local panel field
+`X=12..(panel length-12), Y=8..21.5` at current settings. The vertical field bounds derive
+from the configurable bottom and upper rail heights, low wall height and ligament margin.
 Apply deterministic bounded jitter (0.2 cell size,
 seed 140), form nearest-site Voronoi cells by half-plane clipping, inset each shared
 bisector by 2 mm on both adjacent cells, and contract remaining vertices by 0.95 about the
@@ -175,26 +215,32 @@ Fusion; the polygon pattern is a first visual pass, not an optimized stress latt
 ## 7. Endwall panels and dividers
 
 End panels span between the corner columns, with bottom fingers matching base slots. Their
-three divider receivers are centered on the divider centerlines, are 2.7 mm wide, open from
-the upper edge down to 4 mm above the panel bottom, and pass through a locally reinforced
-5 mm wall thickness. Each receiver is formed by a 5 mm wide local thickening, with 0.05 mm
-overlap into the nominal wall. Endwall Voronoi sites are generated independently inside
+three divider receivers are centered on the divider centerlines and are 2.7 mm wide. Each
+5 mm wide local thickening extends the full panel height, increasing wall thickness from
+3 to 5 mm; its sides are blended R0.5 into the wall before cutting the groove. Each groove
+cuts only the 2 mm thickened portion, leaving the 3 mm outer wall intact as a backing, and
+extends to the panel bottom so the divider can seat. When wall lightening is eventually enabled, endwall Voronoi
+sites are generated independently inside
 each lane, with the same deterministic jitter, 4 mm ligament and 0.95 cell contraction;
 the 5 mm receiver strips and 4 mm surrounding margin stay solid.
 
-Three separate divider walls preserve the V13.6 raised end and swooping transition profile.
-The panel baseline is Z=4; the main divider top remains at absolute Z=27.5 and each raised
-end reaches Z=46. From the end-wall face X=3 to X=8 the top is horizontal, followed by the
-existing two tangent circular arcs over 30 mm, ending at X=38 and Z=27.5. The arc shape is
-sampled into short straight segments in this first Fusion sketch; visual deviation from the
-exact V13.6 arcs must be checked.
+Three divider walls and the two sidewalls share one symmetric, V13.6-derived profile in
+assembled X coordinates. Panel bottoms are Z=4; the raised top is Z=46 and the low top is
+Z=27.5. From each tray end the top is horizontal through X=47, then descends over 30 mm using
+two tangent circular arcs to X=77. The 47 mm shoulder equals the 30 mm strap center plus
+half the 34 mm reinforcement width, retaining full height around each strap. Reflect the
+profile about the tray midpoint for the opposite end. The arcs use
+`transition_arc_points(47, 42, 23.5, 30)` in panel-local vertical coordinates; section
+boundaries clip the same arcs, not independent waves. With the current joint positions,
+both kinds of center bridge are flat at Z=27.5. The shoulder, low height and transition span
+are configurable. Validate true Fusion arcs, strand connectivity and mating in Fusion.
+Separate full-height stacking supports are not implemented or validated.
 
 Divider bottoms use rectangular 8 x 4 mm tenons on the common 22 mm pitch, seated in the
-radiused foundation slots. Divider ends extend 5 mm through the 5 mm endwall receiver
-thickness. The matching groove width is 2.7 mm (2.5 mm nominal panel plus 0.2 mm total
-clearance). Existing circular divider openings are retained at the V13.6 absolute X/Z
-coordinates and mirrored to the opposite half; 4 mm ligaments and upper/base margins remain
-required.
+radiused foundation slots. Divider tongues extend 5 mm from the panel end toward the outer
+wall, engaging the 2 mm deep groove behind its 3 mm backing. The matching groove width is
+2.7 mm (2.5 mm nominal panel plus 0.2 mm total clearance). Circular divider openings are disabled pending structural review; their stored
+V13.6 absolute X/Z coordinates and mirror rule are retained for later evaluation.
 
 ## 8. Staggered panel joints and assembly
 
@@ -224,15 +270,25 @@ clearance and rectangular bed fit. Static results for the current parameters:
   supports or actual loaded-stack measurements in this iteration.
 - Tote interior width is 6.35 mm smaller than the tray; fit fails statically.
 
-Default `PART='assembled'` builds two rotated base halves, separate side/end/divider panel
-components, ghost bottles and a ghost tote. `PART='stacked'` generates three translated
-assemblies. `SHOW_EXPLODED=True` offsets panel components for an exploded view. Separate
+The selection dialog builds the chosen groups in the current design. The previous
+`PART='stacked'` path is not available in the V14.2 entry point.
+`SHOW_EXPLODED=True` offsets panel components for an exploded view. Separate
 Fusion components can be selected and exported individually; a scripted export workflow is
 not implemented. View fitting and progress reporting remain enabled.
 
 No material volume or opening percentage is calculated. Static tests do not establish
 Fusion kernel success, component interference, bridge quality, printer fit, strength or
 physical performance.
+
+### Outstanding V14.1 geometry corrections
+
+The user reports the common longitudinal wall profiles look good. Curved corner cutbacks,
+keyed feet, seam-post removal and backed endwall grooves are implemented but not yet verified
+in Fusion. Still required: check R5 foundation interference, receiver and bottle clearances,
+panel seating and flush undersides; verify strap reinforcement and add necessary stacking supports.
+Keep wall lightening off until the structural geometry is reviewed and approved.
+Maintain the 46 mm overall height, 4 mm lattice, 42 mm
+nominal clearance, R5 foundations and unchanged width while correcting geometry.
 
 ## 10. Manufacturing and open review gates
 

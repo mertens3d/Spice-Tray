@@ -124,3 +124,22 @@
   the 3 mm wall offset rather than the 8.05 mm reinforced inner edge. Updated the selector to
   use the actual inset; a rerun is still required. Made panel rail heights configurable and
   omit divider openings that would intersect section joints.
+
+## V14.2 — selective rebuild candidate
+- Preserved the previous script at commit `dc3f4f5`. Added fixed group names, active-design
+  selection, independent group builders, optional direct dependencies, ownership checks,
+  selective replacement and group-level progress. Visibility is managed manually in Fusion.
+- Separated the column geometry from the floor on the user's instruction. Wall lightening is
+  disabled, while floor lattice and strap slots remain. Geometry correction is still pending.
+- Affected root-level joints are removed and reported but not recreated; mating validation,
+  hardware, nested-joint handling and Fusion verification are outstanding.
+- Four focused mocked selection/replacement tests and Python compilation passed. The baseline
+  full test suite contains two pre-existing legacy wall-pattern errors. A first all-groups
+  Fusion build reported completion. The user reports selective rebuilds appear to work;
+  detailed verification, slicer and physical validation remain.
+- Removed the attempted automatic dialog reopening after it failed in Fusion; restart the
+  script manually for subsequent rebuilds.
+- Replaced independent faceted longitudinal profiles with shared tangent arcs, full-height
+  strap shoulders, and low flat center bridges. Focused tests pass; Fusion review is pending.
+- Removed seam posts, relieved corner-column interiors, added keyed floor sockets and backed
+  full-height endwall divider grooves. Static and mocked checks pass; Fusion review is pending.

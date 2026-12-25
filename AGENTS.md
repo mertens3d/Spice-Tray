@@ -1,8 +1,8 @@
 # SpiceTray Agent Guide
 
 ## Purpose and scope
-This directory contains the active SpiceTray Fusion 360 Python add-in. V14.0 generates a
-modular spice-tray assembly with separately printable base halves and panels. Do not modify
+This directory contains the active SpiceTray Fusion 360 Python script. V14.2 is an
+unvalidated selective-rebuild candidate. Do not modify
 `scripts/WoodSpiceTray` or `scripts/SpiceTray_old`.
 
 ## Roles
@@ -22,8 +22,12 @@ Handoffs summarize changes and validation; they must not contain unique design r
 - `SpiceTray.manifest` is the preserved add-in manifest.
 - `src/config.py` centralizes millimeter configuration.
 - `src/model.py` provides Fusion sketch/extrusion helpers.
-- `src/assembly/layer.py` retains V13.6 geometry helpers and dispatches active V14.0 builds.
-- `src/assembly/modular.py` builds base halves, panel components, ghost bottles and tote.
+- `src/assembly/layer.py` retains V13.6 geometry helpers.
+- `src/assembly/modular.py` contains inherited base and panel geometry.
+- `src/assembly/names.py` defines the fixed group names; `builders.py` builds one group at a
+  time; `rebuild.py` handles selection, ownership, replacement and affected root joints.
+- `src/utils/rebuild_dialog.py` opens the selection command in the active design. Restart the
+  script manually for each rebuild.
 - `src/geometry/` contains lattice, wall-pattern, joint, and profile rules.
 - `src/geometry/modular.py` contains pure deterministic panel segmentation, finger-joint,
   Voronoi-opening, and static-clearance calculations.
@@ -63,10 +67,15 @@ Handoffs summarize changes and validation; they must not contain unique design r
 - Derived dimensions must be formulas based on approved settings.
 
 ## Mechanical constraints
-- Default output is the complete V14.0 assembly; `PART='stacked'` adds three layer instances.
-- Every V14.0 printable panel is its own Fusion component; the two base halves reuse one
+- Rebuilding is strictly selective by default; do not generate or hide unselected groups.
+- Each printable panel is intended to be its own Fusion component; the two base halves reuse one
   identical component with the second occurrence rotated 180 degrees.
-- Keep the V13.6 Git baseline `4097024` recoverable; V14.0 work must not rewrite it.
+- Keep V13.6 `4097024` and V14.0 `dc3f4f5` recoverable; never rewrite them.
+- Corner columns are separate printed parts, not fused to the floor. Their keyed feet,
+  reduced curved interiors and matching floor sockets need Fusion validation.
+- Wall lightening is disabled; functional strap slots and the floor lattice remain.
+- Sidewalls and dividers share the configurable tangent longitudinal profile; maintain
+  full-height strap reinforcement and low flat center bridges at the current section breaks.
 - Four continuous longitudinal swim lanes have no transverse dividers.
 - The V14.0 floor lattice remains centered on both half-footprint centerlines; preserve the
   existing diamond rib geometry while reducing its depth to 4 mm.
@@ -96,9 +105,9 @@ Handoffs summarize changes and validation; they must not contain unique design r
 ## Diagnostics and draft management
 - Persistent run log: `logs/SpiceTray.log`.
 - The latest log is copied to `logs/SpiceTray.previous.log` before a new run.
-- New generated documents are marked with a Fusion `SpiceTray/GeneratedDraft=true` attribute.
-- Unsaved marked drafts are offered for closure one at a time.
-- Saved designs are never cleanup candidates.
+- V14.2 uses the active design and does not create, close, or replace documents.
+- A group is eligible for automatic replacement only if it has the SpiceTray ownership
+  attribute and no extra occurrences of the group component.
 - Fusion blocking API calls cannot be interrupted or force-cancelled.
 - Progress cancellation is checked between construction operations.
 
