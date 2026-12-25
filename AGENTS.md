@@ -1,8 +1,9 @@
 # SpiceTray Agent Guide
 
 ## Purpose and scope
-This directory contains the active SpiceTray Fusion 360 Python add-in. It generates a printable
-spice-bottle tray/layer. Do not modify `scripts/WoodSpiceTray` or `scripts/SpiceTray_old`.
+This directory contains the active SpiceTray Fusion 360 Python add-in. V14.0 generates a
+modular spice-tray assembly with separately printable base halves and panels. Do not modify
+`scripts/WoodSpiceTray` or `scripts/SpiceTray_old`.
 
 ## Roles
 - ChatGPT owns mechanical design requirements and prototype evaluation.
@@ -21,8 +22,11 @@ Handoffs summarize changes and validation; they must not contain unique design r
 - `SpiceTray.manifest` is the preserved add-in manifest.
 - `src/config.py` centralizes millimeter configuration.
 - `src/model.py` provides Fusion sketch/extrusion helpers.
-- `src/assembly/` contains half and assembled-layer geometry.
-- `src/geometry/` contains lattice, stacking, and handle modules.
+- `src/assembly/layer.py` retains V13.6 geometry helpers and dispatches active V14.0 builds.
+- `src/assembly/modular.py` builds base halves, panel components, ghost bottles and tote.
+- `src/geometry/` contains lattice, wall-pattern, joint, and profile rules.
+- `src/geometry/modular.py` contains pure deterministic panel segmentation, finger-joint,
+  Voronoi-opening, and static-clearance calculations.
 - `src/utils/` contains small unit/support helpers.
 - `src/assembly/legacy_tray.py` preserves the legacy tray body.
 
@@ -33,6 +37,9 @@ Handoffs summarize changes and validation; they must not contain unique design r
 - The tray origin is lower-left. `X` is the assembled/half length, `Y` is width, and `Z` is height.
 - Body height is `FLOOR + DEPTH` unless a feature explicitly adds or removes material.
 - In assembled mode, the second half is the first half rotated 180 degrees around Z.
+- V14.0 panel components are modeled flat in their component-local XY plane, then rotated
+  into their assembled orientation by the occurrence transform. Keep the local printable
+  body flat so selecting/exporting a component does not require reorienting its solid.
 
 ## Fusion conventions and pitfalls
 - A feature operation can fail without a profile. `Model.extrude` reports missing closed profiles.
@@ -56,21 +63,34 @@ Handoffs summarize changes and validation; they must not contain unique design r
 - Derived dimensions must be formulas based on approved settings.
 
 ## Mechanical constraints
-- Default output is one half of one tray layer.
+- Default output is the complete V14.0 assembly; `PART='stacked'` adds three layer instances.
+- Every V14.0 printable panel is its own Fusion component; the two base halves reuse one
+  identical component with the second occurrence rotated 180 degrees.
+- Keep the V13.6 Git baseline `4097024` recoverable; V14.0 work must not rewrite it.
 - Four continuous longitudinal swim lanes have no transverse dividers.
-- Floor lattice is centered on both half-footprint centerlines before clipping; preserve partial ribs.
+- The V14.0 floor lattice remains centered on both half-footprint centerlines; preserve the
+  existing diamond rib geometry while reducing its depth to 4 mm.
 - Two halves must be identical and interchangeable by 180-degree rotation.
-- The lattice floor must retain a flat printing surface and support-free openings.
+- The 46 mm assembled height includes the 4 mm floor, leaving 42 mm of panel height.
+- Panel tenons slide down in Z; corner joints are perpendicular rectangular grooves, never
+  dovetails. Permanent adhesive is an assembly operation, not modeled geometry.
+- Longitudinal side and divider panel joints use separate configurable break fractions;
+  the middle section of each wall crosses the base center seam.
+- Do not change the 222.25 mm overall width until the tote's usable width is measured.
+- The base half currently exceeds the nominal 220 mm printer bed by 2.25 mm in one axis.
 - Bottle visualization is optional and must not change solid geometry.
-- The current design has no dovetails; historical code remains recoverable through Git.
-- Do not alter stacking geometry until vertical space and connection decisions are approved.
+- Butterfly keys and load-bearing stacking interfaces remain optional/deferred; a vertical
+  pitch calculation is not evidence that stacking geometry is validated.
 
 ## Validation
 - Compile all Python modules.
-- Check that the assembled width and length match the settings.
+- Check that the assembled width and length match the settings and report tote interference.
 - Verify clear compartment dimensions and report significant bottle/compartment conflicts.
+- Verify panel breakpoints, tenon/slot alignment, 4 mm opening ligaments, and printer-bed fit
+  with pure-Python tests before Fusion generation.
 - In Fusion, inspect no-profile errors, section views, slicer overhangs, wall/edge interference,
-  and the rotated-half seam.
+  panel insertion, receiver alignment, the rotated-half seam, one-solid base halves, and
+  bottle/tote clearances.
 - Physical validation is required for fit, print time, rigidity, floor deflection, and bottle clearances.
 
 ## Diagnostics and draft management
@@ -83,6 +103,7 @@ Handoffs summarize changes and validation; they must not contain unique design r
 - Progress cancellation is checked between construction operations.
 
 ## Communication with ChatGPT
-- Update `docs/DESIGN_STATE.md` and `docs/HANDOFF.md` after each implementation cycle.
+- Update `docs/DESIGN_STATE.md`, `docs/HANDOFF.md`, and `docs/CHANGELOG.md` after each
+  implementation cycle; archive superseded design states in `docs/versions/`.
 - In the handoff, distinguish measured, calculated, proposed, and validated values.
 - Ask ChatGPT to resolve dimensions or hardware choices that cannot be derived unambiguously.

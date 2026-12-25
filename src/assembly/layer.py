@@ -214,10 +214,10 @@ def perimeter_base(m):
             continue
         point = edge.pointOnEdge
         x, y = point.x*10, point.y*10
-        straight = ((abs(x-wall)<tolerance and corner-tolerance <= y <= width-corner+tolerance) or
+        straight = ((abs(x-inset)<tolerance and corner-tolerance <= y <= width-corner+tolerance) or
                     (x >= corner-tolerance and
-                     (abs(y-wall)<tolerance or abs(y-(width-wall))<tolerance)))
-        curved = any(abs(math.hypot(x-corner,y-cy)-(corner-wall))<tolerance
+                     (abs(y-inset)<tolerance or abs(y-(width-inset))<tolerance)))
+        curved = any(abs(math.hypot(x-corner,y-cy)-(corner-inset))<tolerance
                      and x <= corner+tolerance
                      for cy in (corner,width-corner))
         if straight or curved:
@@ -386,6 +386,9 @@ def assembled(m):
 
 
 def create(m):
+    if getattr(S, "DESIGN_VERSION", "") == "V14.0":
+        from .modular import create as create_modular
+        return create_modular(m)
     if S.PART in ('assembled','stacked'): assembled(m)
     elif S.PART in ('half','left','right'): half(m)
     else: raise ValueError('Use assembled, half or single')

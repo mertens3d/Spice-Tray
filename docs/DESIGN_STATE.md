@@ -1,155 +1,249 @@
 # SpiceTray — Canonical mechanical design specification
 
-**Design baseline:** V13.6 | **Status:** geometry-review candidate; V13.6 Fusion execution and printing approval pending.
+**Design baseline:** V14.0 | **Status:** first modular geometry-review candidate. A Fusion
+generation attempt stopped at perimeter-base edge selection; the selector is corrected, but
+the updated model has not yet been rerun. Fit approval, slicing and physical testing are
+pending.
 
-## 1. Authority and maintenance
+## 1. Authority and status
 
-This document is the cumulative authority for mechanical design intent and geometry. It must be sufficient for an independent CAD implementation, subject to explicitly identified open decisions. It supersedes historical handoffs for current design intent, but does not establish that the code or physical part conforms.
+This is the cumulative authority for current mechanical intent, dimensions and reproducible
+geometry rules. `src/config.py` is the implementation parameter source; derived values must
+be calculated from its inputs. `AGENTS.md` governs code architecture and validation.
+`docs/HANDOFF.md` records implementation state, deviations and evidence. Historical designs
+are archived under `docs/versions/`; V13.6 is preserved in Git as commit `4097024`.
 
-- `src/config.py` implements the dimensions specified here; derived values must be calculated from their inputs.
-- `AGENTS.md` governs development workflow and architecture.
-- `docs/HANDOFF.md` reports implementation, deviations, tests and open questions; it must not be the sole repository of any current mechanical requirement.
-- `docs/CHANGELOG.md` and `docs/versions/` preserve history.
-- At each iteration update this specification and configuration together. Record changed values, rationale, status and validation evidence. Do not discard unchanged requirements when updating it.
-- If code, specification or a new instruction conflicts, report the conflict; do not silently resolve it. Explicit new user decisions take precedence and must be incorporated here.
-- Keep CAD construction methods separate from required geometry. An alternative implementation is acceptable if it produces equivalent geometry and meets acceptance criteria.
+Status: **R** requested, **P** provisional input, **D** derived, **A** assumption and
+**U** unresolved. A calculated or statically checked value is not proof of Fusion geometry,
+fit, printability or physical performance.
 
-Status notation: **R** = requested requirement; **P** = provisional design input or current implementation choice; **D** = derived value; **A** = assumption requiring confirmation; **O** = unresolved. None implies physical validation.
+## 2. Design objective and assembly
 
-## 2. Purpose and design principles
+Replace the integrated V13.6 tray with a cabinet-like assembly of two identical lattice base
+halves, separate sidewall panels, endwall panels and three internal swim-lane divider walls.
+Keep four continuous longitudinal lanes and no transverse bottle compartments. Improve
+vertical bottle clearance and outside-lane access without increasing the 222.25 mm width
+before the tote is measured.
 
-A lightweight, rigid, removable three-layer spice storage system for a tote. Bottles lie horizontally in four continuous longitudinal swim lanes per layer. Mixed bottle lengths may share lanes, with no fixed transverse bottle compartments. All three layers and all six printed halves are interchangeable. Favor material-efficient milk-crate-style lattice, continuous structural load paths, easy bottle access, and uncomplicated FDM printing. Prioritize practical fit and rigidity over maximizing nominal opening area. Preserve the ability to lift layers with straps.
+The base-half coordinate system remains X=0..170.325, Y=0..222.25, Z=0..46 mm. The second
+half is the first rotated 180 degrees about Z and translated by `(340.65, 222.25, 0)`.
+Panels are modeled flat in their own component-local XY plane and transformed upright in
+the assembly; each remains a separate Fusion component for individual selection/export.
 
-The half-tray format accommodates the existing printer (Ender 3 V2 Neo, nominal 0.4 mm nozzle); verify actual build-plate fit including brim before printing. The final attachment and stacking mechanisms are not yet designed.
+Proposed assembly order: join the base halves; slide the two end panels and side panels down
+into their separate corner-column grooves and bottom slots; slide the three divider panels
+per lane down into their foundation slots and endwall grooves; apply adhesive after dry-fit.
+The order is a design rule, not a validated insertion simulation. No corner dovetails are
+used. Butterfly keys remain an optional future joining/decorative feature and are not
+generated in this iteration.
 
-## 3. Coordinate system and assembly
+## 3. Quantitative parameter register
 
-All lengths are millimeters unless stated otherwise. For the reference half, X runs from the exterior end (0) to the mating face (170.325); Y runs across the width (0 to 222.25); Z runs upward from the flat printing surface (0). Only the two exterior-end plan corners of a half are rounded; seam corners remain square. Assemble the second identical half by rotating 180 degrees about Z and translating to occupy the other half of the full footprint. In assembled coordinates the equivalent point mapping is `(x,y,z) -> (340.65-x,222.25-y,z)`. No reflection or handed part is required.
+All dimensions are millimeters.
 
-## 4. Master parameter register
-
-| Parameter | Value | Status |
+| Parameter | Value / rule | Status |
 |---|---:|---|
-| Assembled length | 340.65 | R |
-| Assembled width | 222.25 | R, fit unverified |
-| Half length | 170.325 | D |
-| Number of layers / halves per layer | 3 / 2 | R |
-| Lane count | 4 | R |
-| Available tote height | 159.125 | A, derived from prototype measurement |
-| Reserved lid clearance | 6 | R |
-| Layer pitch | (159.125-6)/3 = 51.0416667 | D |
-| Current exterior wall top Z | 46 | P, unresolved discrepancy |
-| Nominal side/end wall thickness | 3 / 3 | R |
-| Exterior corner radius | 10 | P |
-| Inner corner radius below / at upper rail | 7 / 6 | D |
-| Protected wall end-zone length | 14 | P |
-| Upper rail height / total thickness | 5 / 4 | R / retained |
-| Upper rail inward thickening | 1 | P |
-| Strap reinforcement width / Z limits / profile radius | 34 / 30..46 / 5 | P |
-| Strap reinforcement wall-junction blend radius | 0.5 | P, Fusion verification pending |
-| Lower rail height / nominal wall thickness | 7.5 / 3 | P |
-| Interior divider thickness | 2.5 | P |
-| Divider height above lattice | 20 | R |
-| Divider base fillet radius | 5 | R, clearance review pending |
-| Perimeter base inward extension beyond wall | 5.05 | P, includes 0.05 CAD allowance |
-| Perforation minimum ligament | 4 between openings | R |
-| Other wall field margin from base fillets and upper rail | 3 | P |
-| Divider solid top rail | at least 3 | R |
-| Interior divider solid base width | 12.5 | D |
-| Raised divider end flat / transition length | 5 / 30 | P |
-| Floor lattice rib width / depth | 3 / 7.5 | R |
-| Floor lattice clear square opening (normal to ribs) | 16.5 | R |
-| Floor opening internal corner radius | 1 | R |
-| Floor lattice angle families | +45 / -45 degrees | R |
-| Perpendicular rib pitch | 19.5 | D |
-| Axis-coordinate pitch | 19.5 sqrt(2) = 27.5772 | D |
-| Wall perforations | circular, 8-19 diameter in current layout | P |
-| Seam beam length / width / depth per half | 6 / 222.25 / 7.5 | P |
-| Strap slot length / height / corner radius | 24 / 6 / 2.5 | P, retained |
-| Strap slot Z limits | 35..41 | P |
-| Strap slot X center / sides per half | 30 / both | P |
-| Nominal join overlap | 0.05 where needed | P, CAD implementation |
-| Maximum assumed bottle cross-sectional width/diameter | 41.275 | A |
-| Longest measured bottle length | 133.35 | R, inventory reference |
-| Nominal clear lane width | 52.1875 | D |
-| Minimum lane width at fillet floor | 42.1375 outer; 42.1875 inner | D |
-| Nominal lower clear lane length | 334.65 | D |
-| Straight clear length at upper rail | 332.65 | D |
-| Pitch-derived vertical bottle clearance | 43.5416667 | D |
+| Assembled length / width | 340.65 / 222.25 | R, unchanged |
+| Base half length / width | 170.325 / 222.25 | D |
+| Base halves per layer | 2, identical; second rotated 180 degrees | R |
+| Layers shown | 1 by default; 3 in `PART='stacked'` | P |
+| Overall assembled height | 46.0 | R |
+| Floor lattice thickness | 4.0 | R |
+| Usable panel height above floor | 42.0 | D |
+| Nominal exterior side/end panel thickness | 3.0 / 3.0 | P |
+| Swim divider panel thickness | 2.5 | R, initial |
+| Maximum ghost bottle cross-section | 41.275 | A |
+| Nominal vertical bottle clearance at full-height wall | 0.725 | D |
+| Tote internal length / width / height | 349.25 / 215.9 / 155.0 | A, unmeasured |
+| Tray-to-tote width excess | 6.35 total | D, interference risk |
+| Layer pitch | 51.0417 | P, retained |
+| Three-layer top Z | 148.0834 | D |
+| Three-layer clearance to 155 mm tote interior | 6.9166 | D |
+| Reserved lid clearance | 6.0 | R, statically met by 0.9166 |
+| Nominal printer bed | 220 x 220 | A, Ender 3 V2 Neo |
+| Exterior plan corner radius | R10 | P, retained |
+| Inner corner radius below / at old rail | R7 / R6 | D from V13.6; panel equivalent pending |
+| Corner columns | 14 x 14 x 42 above floor | P |
+| Base perimeter inward extension | 5.05 | P, includes 0.05 CAD overlap |
+| Perimeter and divider foundation fillets | R5 | R, retained |
+| Divider foundation width | 12.5 | D |
+| Floor lattice rib width / perpendicular clear opening | 3.0 / 16.5 | R, retained |
+| Floor opening internal corner radius | R1 | R, retained |
+| Lattice rib directions / perpendicular pitch | +45/-45 degrees / 19.5 | R / D |
+| Axis-coordinate lattice pitch | `19.5*sqrt(2)` = 27.5772 | D |
+| Base seam beam per half | 6 x 222.25 x 4 | P, retained |
+| Assembled seam band | 12 wide | D |
+| Finger tenon width / pitch / vertical depth | 8 / 22 / 4 | P |
+| Finger-slot clearance | 0.25 per side | P |
+| Side/end corner groove clearance | 0.25 total width | P |
+| Divider receiver width | 2.7 = 2.5 + 0.2 | R, initial |
+| Endwall local receiver thickness | 5.0 | R, initial |
+| Endwall receiver transition blend | R0.5 | P |
+| Panel sections per longitudinal wall | 3 | R, first iteration |
+| Side panel joint break fractions | 0.3133 / 0.6867 of clear run | P |
+| Divider panel joint break fractions | 0.3695 / 0.6305 of clear run | P |
+| Side panel upper sweep depth | 8.0 | P |
+| Side panel sweep rule | `42 - 8*sin(pi*x/L)^2` | P |
+| Panel bottom rail height | 8.0 | P |
+| Side/end upper rail heights | 4.0 / 8.0 | P |
+| Side Voronoi sites / rows | 5 / 3 | P |
+| End Voronoi sites per lane / rows | 2 / 2 | P |
+| Voronoi jitter / centroid inset ratio | 0.2 / 0.95 | P |
+| Voronoi minimum ligament | 4.0 | P |
+| Voronoi deterministic seed | 140 | P |
+| Strap slot per outer section / side | 24 x 6, R2.5 | P, retained function |
+| Strap slot global Z | 35..41 | P |
+| Strap reinforcement width / Z | 34 / 30..46 | P |
+| Reinforced panel thickness at strap | 4.0 | P |
+| Main divider upper Z / raised end Z | 27.5 / 46.0 | P, retained absolute profile |
+| Divider transition horizontal span | 30, from X=8 to X=38 | P |
 
-Do not treat the 0.05 CAD overlap as a manufacturing tolerance. Dimensional, assembly, insertion and printer compensation tolerances remain open; do not invent approved values.
+`src/config.py` keeps floor, panel, finger, receiver, column, fillet, sweep, Voronoi,
+structural support, segmentation, overall size and visualization inputs independently
+configurable. Derived groove width is not an independent tolerance: it is divider thickness
+plus the configured receiver clearance.
 
-## 5. Vertical budget
+## 4. Base and lattice
 
-The pitch is the complete repeating layer budget, including future stacking engagement. Floor top is Z=7.5; normal divider top is Z=27.5. Exterior walls and raised divider ends share the same top Z=46 in the current implementation. Earlier reports stated 48 mm overall height; the active V13.3.1 source instead used `FLOOR=0`, `DEPTH=46`. Retain 46 pending review, not as a newly approved height.
+Retain the V13.6 centered diamond lattice and existing 3 mm rib geometry, changing only the
+floor depth from 7.5 to 4 mm. The floor is through-open, with no continuous skin. Generate
+the same rounded diamond opening candidates centered on both half-footprint centerlines,
+including partial boundary cells, then cut only the lattice slab and join it to the protected
+perimeter, divider foundations, corner columns and seam beam. The lattice remains symmetric
+under both centerline reflections and 180-degree half rotation. No opening-area percentage
+or material volume is calculated.
 
-At pitch 51.0416667 the underside of the next layer is 43.5416667 above the floor. The assumed 41.275 bottle leaves 2.2666667 vertical clearance. Three wall envelopes reach Z=148.0833333, leaving 11.0416667 to the assumed tote boundary; this is not a verified lid or strap clearance. The nominal 6 mm lid reserve remains a design constraint. Verify the complete loaded stack, not just walls.
+Retain the continuous R5 concave perimeter transition, the R5 swim-lane foundation fillets,
+12.5 mm divider foundations and 5.05 mm perimeter inward extension. Bottom finger receivers
+are cut through the 4 mm floor inside those reinforced strips; the resting plane remains
+Z=4 with no raised receiver surface. Base-side receiver cuts are 3.25 mm wide in the panel
+thickness direction. At the exterior corner columns, side and end channels occupy distinct,
+perpendicular regions. At the center seam, longitudinal receiver channels pass through the
+seam columns so the bridge panels can span both halves.
 
-## 6. Swim lanes and structural dividers
+Corner columns join the protected base and extend from Z=3.95 to Z=46, with 0.05 mm overlap
+at the floor join. At the two exterior rounded corners, the column profile follows the
+existing R10 plan boundary. Verify the resulting single connected solid, fillet continuity,
+groove openings and all receiver alignment in Fusion.
 
-Four equal nominal lanes between 3 mm exterior walls and three 2.5 mm interior dividers. Clear width = `(222.25-2*3-3*2.5)/4 = 52.1875`. Divider centerlines are Y=56.4375, 111.125 and 165.8125. Lane centerlines are Y=29.09375, 83.78125, 138.46875 and 193.15625. No transverse dividers or raised seam obstruction.
+## 5. Lanes and bottle envelope
 
-Each interior divider is a continuous structural beam: a solid 12.5-wide base centered on the divider from Z=0 to 7.5, a 2.5-wide vertical wall rising to Z=27.5, and concave R5 quarter-circle transitions from each wall face to the floor. The fillet outer edges are 5 mm beyond the wall faces at Z=7.5; extend these edges vertically to Z=0. No floor openings penetrate the base. Exterior walls have an inward R5 transition around both end corners and the full end wall, over a continuous full-depth U-shaped base. The base extends 5.05 inward from the inner wall face; its concentric inner corner radius is 1.95. The additional 0.05 is a CAD overlap, not a tolerance. Verify fillet success and continuous solid joins in Fusion.
+Four lanes use the existing 222.25 mm width allocation:
 
-At the exterior end of each half, each divider rises to the same top Z as the end-wall rail. From the end-wall inner face X=3 to X=8, the top is horizontal at Z=46. From X=8 to X=38, use two tangent circular arcs transitioning to Z=27.5, horizontal at both ends. The arcs have radius 16.787162; centers (8,29.212838) and (38,44.287162). No raised feature at the mating seam. Maintain nominal divider thickness and base fillets. The raised ends stiffen the end wall without creating length compartments.
+`clear lane width = (222.25 - 2*3 - 3*2.5)/4 = 52.1875`.
 
-The straight section has eight circular through-openings per divider, identical across all three. Absolute `(X,Z,radius)` triples are `(48,20,4), (62,20,4.5), (79,20.5,4), (94,20,4.5), (110,20,4), (125,20,4.5), (141,20.5,4), (155,20,4.5)`. The circles are 8 or 9 mm diameter; vertical variation is limited by the protected 9 mm field Z=15.5..24.5. The raised transition X<=38, seam beam X>=164.325, R5 bases through Z=12.5, and top rail Z>=24.5 remain solid. Circular tops may need bridging or support; inspect the slicer only after the current visual-review gate.
+The nominal lane centerlines remain Y=29.09375, 83.78125, 138.46875 and 193.15625; divider
+centerlines remain Y=56.4375, 111.125 and 165.8125. Keep the existing rounded interior
+corners. A centered 41.275 mm round bottle has a nominal 0.725 mm vertical margin under a
+full-height Z=46 panel. The square/round/octagonal bottle orientations and actual insertion
+path remain unverified; do not require a fixed bottle orientation.
 
-## 7. Floor lattice
+The mock tote width is 215.9 mm, versus the 222.25 mm tray width. The 6.35 mm total
+interference is intentionally shown by the ghost tote and is not solved by increasing tote
+or tray width. Measure the actual tote's usable width, taper and length before changing the
+tray envelope or claiming fit.
 
-Open through-hole floor, no continuous skin. Begin with a separate 7.5 mm solid slab and subtract rounded square/diamond openings. Two intersecting families of nominal 3 mm wide ribs remain at +45 and -45 degrees in XY. Openings have nominal 16.5 mm square sides measured perpendicular to ribs before corner rounding, with R1 internal corners; clear width remains 16.5 along the straight sides and the material becomes thicker near rounded corners. Center the pattern about both half-footprint centerlines, with a rib intersection at the center. Rib centerline equations:
+## 6. Corner columns and sidewall panels
 
-`x-cx +/- (y-cy) = k * 19.5 * sqrt(2)` for integer k, where `cx=85.1625`, `cy=111.125`.
+Each 14 x 14 mm corner column has a vertical rectangular groove for the side panel and a
+perpendicular groove for the end panel. Groove width is the corresponding panel thickness
+plus 0.25 mm total clearance. Panels descend along Z; channels are not dovetails. Permanent
+retention is adhesive after a successful dry assembly.
 
-Generate all opening profiles intersecting the rectangular footprint, including partial boundary cells, before clipping against the rounded slab. For V13.6 this produces 128 candidate profiles, including any that do not intersect the rounded slab itself. The cut is restricted to that separate slab; subsequently join it to the existing protected perimeter, divider bases and seam beam. The underlying pattern is mirror-symmetric about both centerlines and compatible with 180-degree assembly. Protected regions alter visible openings. Do not omit partial cells or leave unintended oversized holes, isolated ribs or disconnected fragments. Floor underside remains flat at Z=0. All ribs must connect to continuous perimeter, divider bases or seam beam through solid joints. Fusion must verify the cut, join and one-body result.
+Sidewall panels are separate, printable components, with bottom 8 mm finger tenons on a
+22 mm pitch, 4 mm vertical engagement, and configurable 0.25 mm clearance per side. Their
+integrated upper edge follows the 8 mm downward parabolic sweep per panel section. Full-height
+ends, corner tongues and local strap regions are retained. The upper profile does not raise
+the base or reduce the nominal 42 mm full-height enclosure.
 
-## 8. Perimeter, wall lattice and corners
+Each side's 24 x 6 mm R2.5 strap slot is positioned at global X=30 on the first half and at
+its 180-degree counterpart on the other half, Z=35..41. The panel has a rounded 34 x 16 mm
+local patch spanning global Z=30..46, thickened locally from 3 to 4 mm. Voronoi openings
+intersecting the patch or its 4 mm structural margin are omitted. Webbing path, stress and
+clearance still require physical review.
 
-Continuous exterior walls on both longitudinal sides and the exterior end, with no full-height wall at the mating face. Nominal wall thickness 3. Exterior plan corner radius R10, concentric inner radius R7 below upper rail and R6 at the rail. Use solid locally reinforced corner posts; protect 14 mm end zones of each wall opening field. Preserve solid material around strap slots and seam posts. Exact post footprint beyond these dimensions remains to be documented/verified.
+For a reproducible organic pattern, create 5 x 3 sites in local panel field
+`X=12..(panel length-12), Y=8..32` at current settings. The vertical field bounds derive
+from the configurable bottom and upper rail heights, side swoop depth and ligament margin.
+Apply deterministic bounded jitter (0.2 cell size,
+seed 140), form nearest-site Voronoi cells by half-plane clipping, inset each shared
+bisector by 2 mm on both adjacent cells, and contract remaining vertices by 0.95 about the
+cell centroid. This establishes at least 4 mm between neighboring openings before further
+contraction. Check opening closure, rails, strap patch margins and minimum ligaments in
+Fusion; the polygon pattern is a first visual pass, not an optimized stress lattice.
 
-Upper rail: continuous around the exterior perimeter, Z=41..46, total thickness 4 (1 mm inward thickening). Lower rail: Z=0..7.5, nominal wall thickness 3 plus local base beams. Both rails must join continuously through corners; raised divider ends connect to the end-wall upper rail. At each strap slot, add a 34-wide, Z=30..46, R5 rounded XZ patch, with the same 4 mm total thickness as the rail; blend its reentrant perimeter into the nominal wall using R0.5. The patch extends X=13..47 and joins the upper rail. The patch/fillet and slot structural performance require Fusion and physical review.
+## 7. Endwall panels and dividers
 
-V13.6 retains circular openings, superseding wall diamonds, proposed triangular trusses, uniform end circles and elongated divider openings. Each pair of openings has at least 4 mm ligament. Nominal requested diameters are 8-30 where space permits; the current layout uses 8-19. Preserve the upper/lower rails, R5 fillets, 14 mm corner and seam posts, strap material, raised divider transitions, and at least 3 mm additional clearance beside end-wall divider faces. Treat each end lane as an independent zone. Prioritize intentional appearance, not an opening-area or volume target.
+End panels span between the corner columns, with bottom fingers matching base slots. Their
+three divider receivers are centered on the divider centerlines, are 2.7 mm wide, open from
+the upper edge down to 4 mm above the panel bottom, and pass through a locally reinforced
+5 mm wall thickness. Each receiver is formed by a 5 mm wide local thickening, with 0.05 mm
+overlap into the nominal wall. Endwall Voronoi sites are generated independently inside
+each lane, with the same deterministic jitter, 4 mm ligament and 0.95 cell contraction;
+the 5 mm receiver strips and 4 mm surrounding margin stay solid.
 
-For each sidewall, absolute `(X,Z,radius)` triples are `(22,21,4.5), (40,21.7,4), (61,27.5,9.5), (84,25,8), (105,29,7), (126,26,9), (149,29,7)`. Both sides use the same positions. Allowed field is Z=15.5..38 and X=14..156.325. Before the R0.5 blend, each circle is at least 4 mm from the bounding rectangle X=13..47, Z=30..46 of the strap patch. The added blend can extend up to 0.5 mm beyond that rectangle; the actual blend and remaining margin must be inspected in Fusion.
+Three separate divider walls preserve the V13.6 raised end and swooping transition profile.
+The panel baseline is Z=4; the main divider top remains at absolute Z=27.5 and each raised
+end reaches Z=46. From the end-wall face X=3 to X=8 the top is horizontal, followed by the
+existing two tangent circular arcs over 30 mm, ending at X=38 and Z=27.5. The arc shape is
+sampled into short straight segments in this first Fusion sketch; visual deviation from the
+exact V13.6 arcs must be checked.
 
-End-wall absolute `(Y,Z,radius)` triples, in lane order, are `(19.09375,22,4.5), (39.09375,28,8), (72.78125,29,8), (92.78125,23,6), (129.46875,25,7), (149.46875,28,8), (183.15625,27,8), (203.15625,22,4.5)`. The lane's permitted field is clamped to 14..208.25 and to 4 mm inside its divider-facing boundaries. These rules and the divider triples above specify the reproducible patterns. Each cut passes through the nominal 3 mm wall.
+Divider bottoms use rectangular 8 x 4 mm tenons on the common 22 mm pitch, seated in the
+radiused foundation slots. Divider ends extend 5 mm through the 5 mm endwall receiver
+thickness. The matching groove width is 2.7 mm (2.5 mm nominal panel plus 0.2 mm total
+clearance). Existing circular divider openings are retained at the V13.6 absolute X/Z
+coordinates and mirrored to the opposite half; 4 mm ligaments and upper/base margins remain
+required.
 
-Strap slots: one on each side per half, X center 30, Z=35..41, 24 x 6 rounded rectangles, R2.5. Each side cut depth is 4.3 mm inward from its outer wall plane, through the 4 mm upper rail. Preserve solid surrounding reinforcement and usable webbing path; physical strap fit remains unverified.
+## 8. Staggered panel joints and assembly
 
-## 9. Mating seam and future assembly
+The sidewall clear run is X=14..326.65. Breakpoints are calculated by fractions
+`(0.3133, 0.6867)`, giving X=111.9532 and 228.6968 for the current footprint. The center
+section crosses the base seam at X=170.325.
 
-Each half has a solid transverse beam X=164.325..170.325, Y=0..222.25, Z=0..7.5. Two halves form a 12 mm wide band when flush. Beam top is flush with lattice and underside flat. No openings or raised obstructions. Connect all divider bases, exterior walls and intersecting ribs directly to the beam. Remove all dovetails, recesses and protrusions associated with the old system. No attachment holes or recesses yet. The unfastened seam is not a proven structural joint. Replacement mechanical attachment and stacking engagement are explicitly deferred; preserve identical halves and the vertical budget.
+Divider panels span X=8..332.65 to enter the endwall grooves. Break fractions
+`(0.3695, 0.6305)` give X=127.9582 and 212.6918. Their joints are about 16 mm offset from
+the sidewall joints, and the central divider segment also crosses the base seam. These
+break fractions scale with the configured tray length. The section ends are currently
+butt joints held by the bottom slots/adhesive; no end-to-end interlock or butterfly key is
+modeled. Confirm panel-joint strength and that insertion order does not trap a panel.
 
-## 10. Bottle envelope and inventory
+## 9. Static validation and visualization
 
-Use round, square and octagonal cross-sections, with provisional maximum width/diameter 41.275; the current ghost octagon is inscribed in a 41.275 diameter circle, not evidence that actual octagonal bottles fit. Verify actual smallest usable cross-sectional orientation and insertion/removal path. Include the longest measured bottle (133.35). Inventory lengths in inches with quantities: 2.125 (7), 2.25 (5), 3.25 (1), 4 (3), 4.125 (7), 4.25 (4), 4.5 (6), 4.625 (5), 5 (1), 5.125 (1), 5.25 (1). Total 41. Inventory is representative, not a fixed compartment specification. Verify an actual lane-by-lane packing arrangement before claiming capacity; aggregate length alone is insufficient.
+Pure-Python calculations cover section boundaries, center-seam bridging, joint dimensions,
+Voronoi bounds, nominal bottle vertical clearance, tote-width excess, three-layer vertical
+clearance and rectangular bed fit. Static results for the current parameters:
 
-Nominal lateral clearance for a centered 41.275 bottle is 5.45625 per side. At floor level the outer lane is at least 42.1375 wide, leaving 0.43125 per side for a centered square; inner lanes are 42.1875. These are review issues, not accepted manufacturing tolerances. The continuous end base reduces central-lane clear length at Z=7.5 to 324.55, versus 334.65 between nominal end walls; curved fillets and rounded corners make the usable envelope height- and position-dependent. Upper rail straight clear length is 332.65. Current analytic estimate for a centered square in an outer lane at upper-rail elevation is 332.246 after corner effects. Verify round, square and octagonal envelopes in CAD and physically; do not silently reduce fillets or move walls.
+- Base half plan size is 170.325 x 222.25 mm. On a nominal 220 x 220 mm bed it exceeds one
+  axis by 2.25 mm, before brim; printer-bed fit therefore fails this static check.
+- Side sections, divider sections and end panels fit within 220 x 220 mm by their rectangular
+  envelopes, before brim and local tongue additions.
+- Three-layer top is Z=148.0834 against the assumed 155 mm tote interior (6.9166 mm).
+- The reserved 6 mm lid clearance is met statically by 0.9166 mm; there are no stacking
+  supports or actual loaded-stack measurements in this iteration.
+- Tote interior width is 6.35 mm smaller than the tray; fit fails statically.
 
-## 11. Manufacturing and implementation constraints
+Default `PART='assembled'` builds two rotated base halves, separate side/end/divider panel
+components, ghost bottles and a ghost tote. `PART='stacked'` generates three translated
+assemblies. `SHOW_EXPLODED=True` offsets panel components for an exploded view. Separate
+Fusion components can be selected and exported individually; a scripted export workflow is
+not implemented. View fitting and progress reporting remain enabled.
 
-Target FDM, flat underside, no support where practical. Floor rib angle is in XY and does not itself imply an overhang; vertical wall lattice and upper rails require slicer review. Preliminary slicer starting point (not approved production settings): 0.2 mm layer height, 4 wall loops, 15% gyroid, 4 top/bottom layers. Verify thin ribs, bridges, perimeter continuity, build plate and brim fit. Favor efficient geometry and material use; no stiffness or print-time claim without evidence.
+No material volume or opening percentage is calculated. Static tests do not establish
+Fusion kernel success, component interference, bridge quality, printer fit, strength or
+physical performance.
 
-Protected structure (rails, posts, divider bases/fillets, raised ends, strap reinforcement, seam beam) is generated separately from the perforated floor slab. Cut the slab with the protected body excluded, then combine the slab and protected structure. Use positive overlap where needed; avoid point-only or edge-only joins. Intended result: exactly one connected solid body per printable half.
+## 10. Manufacturing and open review gates
 
-## 12. Acceptance and review gates
+Target FDM with panel components printed flat in their local XY orientation. No production
+slicer settings are approved. Inspect wall count, bridges, bed/brim fit, finger clearances,
+receiver cuts, adhesive fit, base rigidity, strap loading, bottle removal and tote clearance.
+Do not print the V14 candidate until the 2.25 mm bed overrun and 6.35 mm tote-width conflict
+are resolved by measurement or a user-approved design change.
 
-Before approving geometry, verify in CAD: dimensions and coordinate placement; one connected solid per half; no missing ribs, stray corner fragments or unintended openings; continuous rails and divider bases; symmetric lattice and flush seam under rotation; correct raised-end tangency and shared top Z; no dovetails; bottle insertion and clearance including fillets, corners and straps; no interference between stacked layers. Before printing, verify tote dimensions, loaded stack, attachment/stacking design, tolerances, slicer preview and user approval. Physical prototype must establish rigidity, especially torsion and seam behavior, fit and usability.
-
-## 13. Open decisions and evidence
-
-- Tote width: historical visualization used 215.9, smaller than the proposed 222.25 tray; actual usable width and taper must be measured. Historical length 349.25 also needs fit confirmation.
-- Resolve 46 vs 48 wall height and final stacking engagement/lid/strap budget.
-- Confirm maximum bottle cross-section and practical insertion tolerances; assess square-bottle fillet clearance.
-- Review corner-post thickness, seam beam reinforcement, attachment hardware and stacking mechanism.
-- User reports V13.4 and V13.5 were generated and visually reviewed in Fusion. V13.6 Fusion generation, body count, new fillet continuity, fit, slicer and physical tests remain unverified.
-- Current milestone: Fusion visual review only. Do not slice or print yet.
-
-## 14. Development visualization and diagnostics
-
-Default `PART='half'`; retain `assembled` and `stacked` modes, with stack instances at Z=0, pitch and twice pitch. Optional ghost bottles show mixed lengths and cross-sections. Preserve native progress, cancellation between operations, elapsed time, safe approval-based cleanup of marked unsaved generated drafts only, and persistent logs (`logs/SpiceTray.log`, `logs/SpiceTray.previous.log`). Fit/recenter viewport after major stages while preserving orientation. These are workflow requirements, not mechanical dimensions; maintain detailed implementation guidance in AGENTS.md.
-
-## 15. Source basis
-
-Consolidated from the supplied V13.4 specification and subsequent V13.5 and V13.6 user steering. Earlier reports remain historical; keep this document cumulative as decisions change.
+The user reports that V13.6 printed successfully and appears reasonably strong; destructive
+strength testing was not performed. V14 Fusion execution, generated body count, component
+alignment, insertion order, bottle/tote interference and physical behavior are unverified.
+V13.6 geometry is archived in `docs/versions/V13.6.md` and preserved at Git commit
+`4097024`.

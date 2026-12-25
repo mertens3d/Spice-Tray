@@ -1,42 +1,76 @@
-# SpiceTray V13.6 — Fusion geometry review handoff
+# SpiceTray V14.0 — modular geometry-review handoff
 
 ## Status
-The user reports that V13.5 was generated and visually reviewed in Fusion. Its baseline is
-Git commit `ca07b4f`. V13.6 has only static validation; it is not approved for printing.
-The cumulative `DESIGN_STATE.md` is the authoritative mechanical specification.
 
-## Changes for review
-- A 7.5 mm slab is cut with 128 centered candidate rounded-diamond profiles and then joined
-  to the existing protected structure. Opening corners are R1; nominal opening width,
-  rib width and perpendicular pitch remain 16.5, 3 and 19.5 mm. The cut is restricted
-  to the slab so that it does not remove perimeter, divider-base or seam reinforcement.
-- The continuous 4 mm thick upper rail is now Z=41..46. Each strap slot retains its
-  24 x 6, R2.5 geometry and has a 34 mm wide patch spanning X=13..47 and Z=30..46.
-  The patch outline has R5 corners; its wall junction is intended to have an R0.5 fillet.
-- Revised circular patterns use unequal positions and radii, with at least 4 mm between
-  openings. There are seven per side (diameters 8-19), two in each end lane (9-16), and
-  eight per divider (8-9). Divider height limits its vertical variation. Exact coordinates,
-  exclusion zones and design dimensions are recorded in `DESIGN_STATE.md`.
-- The prior floor symmetry, perimeter R5 fillets, raised divider ends, seam beam,
-  visualization options, progress reporting and logging are retained.
-- No opening percentages or material-volume comparisons were calculated.
+V13.6 is preserved as commit `4097024` (the previous V13.5 Git baseline remains in its
+history). V14.0 is a first modular implementation and static-review candidate only.
+A Fusion generation attempt stopped in `perimeter_base()` because its edge selector searched
+the nominal wall offset instead of the actual reinforced inner cut boundary. The selector now
+uses the measured inset; rerun the model to confirm edge collection and continue runtime
+validation. No V14 component has been fully generated, printed or physically tested. The user
+reports that V13.6 printed successfully and appeared reasonably strong;
+destructive testing was not performed.
 
-## Validation and outstanding risks
-- Fourteen Python geometry tests passed, including pattern symmetry, boundary coverage,
-  rounded-corner radius, circle spacing, bottom-edge variation and strap-patch exclusion.
-- Python compilation passed. Pylance checked the floor pattern and lattice syntax; its
-  file-syntax tool did not recognize three other source files.
-- Fusion must verify the 128-profile sketch/cut, separately targeted slab, join and one-solid
-  result; partial candidates may extend outside the rounded slab. Check for omitted ribs,
-  stray fragments, protected members and rotated seam alignment.
-- The R0.5 strap-patch junction fillets depend on Fusion edge selection and have not been
-  runtime-verified. Check both wall patches, slot clearance and smooth blending. Circle tops
-  may require bridging or support; do not slice or print during this review milestone.
-- Actual bottle fit, tote fit, stiffness, future attachment and stacking remain open.
-  If Fusion fails or stalls, share its error and `logs/SpiceTray.log`.
+## Implemented
+
+- Active `PART='assembled'` dispatch builds two identical 4 mm lattice base halves, the
+  second rotated 180 degrees, plus individual sidewall, endwall and divider panel
+  components. `PART='stacked'` adds three translated copies.
+- Base construction reuses the centered V13.6 diamond-opening generator and R5 perimeter
+  and divider foundations. It adds integrated corner columns, perpendicular Z-sliding
+  rectangular receiver grooves, and bottom finger slots without raising the floor top.
+- Side panels use deterministic, clipped and inset Voronoi-style polygons, configurable
+  8 mm bottom/4 mm upper rails, 8 mm bottom tenons, separate 4 mm local strap patches and
+  the retained 24 x 6 mm strap slots.
+  End panels include 5 mm local divider-receiver areas with 2.7 mm vertical grooves.
+  Divider panels retain the V13.6 circular opening coordinates when fully contained within
+  a section and absolute Z=27.5/46 swooped ends. End receiver transitions use a configurable
+  R0.5 blend.
+- Side and divider panel joints have distinct configurable break fractions. Their central
+  sections bridge the X=170.325 base seam; the two longitudinal joint sets are staggered.
+- Ghost bottles, a ghost tote, `SHOW_EXPLODED`, progress reporting and viewport recentering
+  remain available. Components are separate Fusion occurrences for individual export.
+- Pure geometry helpers cover segmentation, finger spacing, Voronoi clipping/insets,
+  side sweeps, bed fit and static clearance calculations.
+
+## Static findings
+
+- Nominal full-height usable panel height is 42 mm; a 41.275 mm bottle leaves 0.725 mm.
+- Three-layer top Z=148.0834 mm against the assumed 155 mm tote interior leaves 6.9166 mm,
+  0.9166 mm beyond the nominal 6 mm reserve. This does not validate stacking supports.
+- The 222.25 mm tray width exceeds the assumed 215.9 mm tote interior by 6.35 mm total.
+  Width was not increased or reduced because the actual tote has not been measured.
+- A 170.325 x 222.25 mm base half exceeds the nominal 220 x 220 mm printer bed by 2.25 mm,
+  before brim. This is a static fail; do not print as-is.
+- Side panel, divider panel and end panel rectangular envelopes fit the nominal bed before
+  brim and tongue details.
+- No opening percentage or material-volume calculation was made.
+
+## Deviations and unresolved risks
+
+- Divider S-curve geometry is sampled into straight profile segments for the first iteration;
+  compare its silhouette against the exact V13.6 arcs in Fusion.
+- Longitudinal section ends are butt joints retained by floor tenons and adhesive; there is
+  no section-to-section vertical interlock. Butterfly keys are not generated.
+- Stacking interfaces/supports are not modeled. Only the vertical pitch/lid clearance is
+  calculated.
+- Panel insertion order, perpendicular corner-groove alignment, end receiver fit, component
+  collision, local reinforcements, one-solid base connectivity and full assembly clearance
+  require Fusion inspection.
+- The current 220 mm bed and 215.9 mm tote dimensions are assumptions pending measurement.
+
+## Validation evidence
+
+- Pylance reported no syntax errors for the changed V14 Python modules, configuration and
+  focused tests before the latest perimeter-selector and rail parameter edits; rerun syntax
+  checks after those edits.
+- Python tests and `compileall` could not run: no Python interpreter is configured for this
+  workspace, and terminal `python` resolves only to the WindowsApps execution-alias stub.
+- No Fusion API execution, slicer inspection or V14 physical test has occurred.
 
 ## Changed files
-`src/config.py`, `src/model.py`, `src/assembly/layer.py`, `src/geometry/floor_pattern.py`,
-`src/geometry/lattice.py`, `src/geometry/wall_pattern.py`, `tests/test_floor_pattern.py`,
-`tests/test_wall_pattern.py`, `docs/DESIGN_STATE.md`, `docs/CHANGELOG.md`, `docs/HANDOFF.md`
-and `docs/versions/V13.6.md`.
+
+`AGENTS.md`, `src/config.py`, `src/assembly/layer.py`, `src/assembly/modular.py`,
+`src/geometry/modular.py`, `src/utils/progress.py`, `tests/test_modular_geometry.py`,
+`docs/DESIGN_STATE.md`, `docs/HANDOFF.md`, `docs/CHANGELOG.md` and
+`docs/versions/V14.0.md`.

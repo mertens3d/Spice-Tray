@@ -97,5 +97,30 @@
   a join to protected structural members. Retained centered 3 mm ribs and 16.5 mm openings.
 - Reduced the continuous upper rail to 5 mm high; added R5-profile local strap patches and
   R0.5 wall-junction blends. Revised circular patterns with at least 4 mm between openings.
-- Fourteen pure-Python geometry tests and Python compilation passed. V13.6 Fusion execution, profile cutting,
-  blends, body connectivity, support behavior and physical fit remain unverified.
+- Fourteen pure-Python geometry tests and Python compilation passed. At the original V13.6
+  handoff, Fusion feature details and physical fit had not been independently recorded.
+- Subsequent user feedback: V13.6 printed successfully and appeared reasonably strong;
+  destructive strength testing was not performed.
+
+## V14.0 — modular geometry-review candidate
+- Preserved the V13.6 worktree as Git baseline commit `4097024`.
+- Added separate Fusion components for two rotated base halves, segmented side panels,
+  endwall panels and three segmented swim-lane dividers.
+- Reduced the lattice/foundation depth to 4 mm while retaining centered 3 mm diamond ribs,
+  16.5 mm openings, R1 corners and R5 base transitions.
+- Added 14 mm corner columns and configurable rectangular Z-sliding receiver/finger joints;
+  set divider receiver width to 2.7 mm and local endwall receiver thickness to 5 mm.
+- Added deterministic clipped Voronoi-style side/end opening rules, side-panel swoops,
+  strap patches/slots, and staggered longitudinal panel joints with a center section across
+  the base seam.
+- Added assembled, stacked and exploded visualization paths, ghost tote/bottles, plus static
+  checks for bottle height, tote clearance and printer-bed envelope.
+- Static dimensions flag a 2.25 mm base-half bed overrun and 6.35 mm tray/tote width excess.
+  No material-volume or opening-percentage calculations were made.
+- Pylance syntax checks passed for changed Python files. Python tests could not run because
+  no workspace interpreter is configured. Fusion generation, fit, slicer and V14 physical
+  validation remain pending.
+- First Fusion generation attempt stopped because the perimeter fillet selector searched at
+  the 3 mm wall offset rather than the 8.05 mm reinforced inner edge. Updated the selector to
+  use the actual inset; a rerun is still required. Made panel rail heights configurable and
+  omit divider openings that would intersect section joints.

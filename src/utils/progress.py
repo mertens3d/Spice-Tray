@@ -17,7 +17,7 @@ class OperationTracker:
         self.cancelled = False
         self.start_time = time.monotonic()
 
-    def show(self, title="SpiceTray V13.3.1", message="Initializing"):
+    def show(self, title="SpiceTray V14.0", message="Initializing"):
         self.dialog.message = message
         self.dialog.title = title
         self.dialog.show(title, message, 0, self.dialog.maximumValue)
