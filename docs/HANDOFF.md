@@ -1,6 +1,86 @@
-# SpiceTray V16 Stage 2 handoff
+# SpiceTray V16 Stage 7 handoff
 
-## Status
+## Current candidate: Stage 7
+
+Apply to `C:\projects\Spice Tray\scripts\SpiceTray`, not the wood or old repo.
+Rebuild all geometry groups once (all checkboxes, in a disposable document).
+The divider run changed, so the floor receivers, end panels, walls, bridges and
+keys must agree; columns changed height and reveal geometry. After this initial
+rebuild, use the existing optional dependency selection for individual refinements.
+
+- The user approved the Stage 6 Voronoi floor; the pattern itself is unchanged.
+- New side and end silhouettes, lower corners, 8 inboard stacking lands at
+  49.5 mm, 6.5 mm nominal lid reserve for 3 identical layers.
+- Replaced end receiver posts with paired through-tenons, R0.30 male /
+  R0.50 female, 0.20 mm lateral clearance and 0.10 mm recess. Verify dry-fit.
+- One-sided inward side pads, one-sided divider pads, end seat lofts preserve
+  a flat bed face. Endwall dish feature is deferred/removed from active builder.
+- Rounded wall Voronoi holes default enabled; toggle ENABLE_WALL_LIGHTENING.
+  Protected-key/strap/tenon/base/seat areas remain solid.
+- Seam reveals are applied after local reinforcement and rounds, selecting
+  actual seam edges. Equal-distance 0.25 bevels on butt and visible corner seams.
+  Inspect the resulting continuous groove through the pad and over the top;
+  existing corner fit gap can widen corner reveals. Fusion topology unverified.
+- Split the prior 1,344-line modular assembly into component modules; see
+  docs/CODE_MAP.md. Keep all group names and reuse policy. Stage 6 canonical
+  design is archived; the new DESIGN_STATE.md is authoritative.
+- Static Python: 73/75 tests pass, including 6 new Stage 7 tests. Two pre-existing
+  inactive legacy circular-pattern tests still fail. Python compilation passes.
+  Fusion runtime execution and AgentZip extension preflight are unavailable
+  in this environment; verify in VS Code/Fusion and return logs/screenshots.
+- No current stacking locator/anti-slide key. Eight lands are nominal vertical
+  bearing surfaces. No tested physical load, assembly sequence or printability.
+- Priority inspection: end-wall mortises/tenons, side/center joint reveals,
+  rounded openings, corner height, shelf contact and base-finger registration.
+  Do not print complete trays yet: 222.25 mm floor bed width and ghost tote
+  mismatch need real measurements. Print small representative coupons.
+
+## Prior handoff (historical, not current design authority)
+
+# SpiceTray V16 Stage 6 handoff
+
+## Current candidate: Stage 6
+
+- Apply Stage 6 and rebuild only Floor, leaving dependencies unchecked.
+  Inspect both halves, which remain occurrences of one reusable base component.
+- New FLOOR_PATTERN setting in src/config.py defaults to "voronoi"; change it
+  to "diamond" and rebuild Floor only to return to the exact legacy cutter pattern.
+- The new half has 60 true rounded R1 cell openings. The 3 mm minimum rib,
+  4 mm floor thickness, existing foundation geometry, finger slots, corner sockets
+  and butterfly receivers are all retained. A conservative symmetric 14 mm field
+  exclusion leaves additional solid slab at the end and seam. No wall lightening
+  or dishing is added in Stage 6.
+- Verify the cut produces 60 closed opening profiles, merges to one solid, and
+  fits the existing wall panels and butterfly keys. Check that the open cells
+  support the smallest bottles. Review visual appearance before printing the floor.
+- Static Python compilation and 68/70 tests passed, including all 14 new floor
+  tests. Both failures are the same inactive legacy wall perforation tests seen
+  before Stage 6. The ellipse/circular wall geometry is not changed.
+- Fusion kernel success, slicer fit, print duration, relative strength and long-term
+  reliability are not established. Compare physical specimens before choosing the
+  final floor pattern. Preserve the log on any failure.
+
+## Historical Stage 5.1 status
+
+- Stage 5.1 refactors only the active selective-rebuild builders; no dimensions,
+  tolerances, bottle layout, base lattice or wall-lightening settings were changed.
+- Start with Corner Columns alone, verify four corners, two manufacturing definitions
+  with two occurrences each, each containing one solid. Check coves and key positions.
+- Then rebuild Sidewalls, Swim Lane Walls, End Walls, Center Bridging Panels,
+  Joining Hardware, Floor and optionally Bottles. Verify the 15-definition,
+  37-print per-layer schedule in DESIGN_STATE.md. Inspect actual opposite-side
+  top-edge rounds, tenon seating and key fit. Coupon subgroup remains hidden by default.
+- Handed parts use a native BRep mirror in a separately exportable component; the
+  temporary copied seed is removed. Regenerate the group to propagate master edits.
+  There is no live associative external reference. This is deliberate so rebuilding
+  any one group does not depend on the rest of the assembly.
+- Static validation: 54 of 56 tests pass (including 13 new component-reuse tests).
+  The two failing legacy perforation tests already failed on the supplied baseline.
+  The old divider-pad test was updated to mock the Stage 5 seam reveal.
+  Fusion solid construction, print orientation and real-world strength remain pending.
+- The user subsequently reported a much faster rebuild and approved Stage 6.
+
+## Historical Stage 2 status
 
 V15.1 is preserved in Git at `c131541`, and V15 at `d9d366a`.
 `docs/DESIGN_STATE.md` is the current authoritative specification. The previous state is
@@ -80,5 +160,5 @@ whether further Stage 2 refinement is needed before proceeding.
 Selectively rebuild only `Joining Hardware` when requested to test the coupon visibility change.
 Check section views and collisions at the coves and joints. Turn on the hidden `Joint Fit Coupons` subgroup and export the
 individual pieces. Print representative coupons and verify clearance before full parts.
-Keep `logs/SpiceTray.log` if a build fails. The future Voronoi floor is documented only;
-the existing diamond lattice remains active.
+Keep `logs/SpiceTray.log` if a build fails. See the current Stage 6 section above for the
+Voronoi candidate and diamond fallback.

@@ -125,7 +125,7 @@ class ModularGeometryTests(unittest.TestCase):
         for fractions, start in (
                 (s.SIDE_PANEL_SECTION_FRACTIONS, s.CORNER_COLUMN_LENGTH),
                 (s.DIVIDER_PANEL_SECTION_FRACTIONS,
-                 s.HALF_END_WALL+s.END_RECEIVER_LOCAL_THICKNESS)):
+                 s.DIVIDER_PANEL_START)):
             bridge = panel_segments(start, s.ASSEMBLED_LENGTH-start,
                                     fractions=fractions)[1]
             self.assertEqual(longitudinal_profile(*bridge),
@@ -151,10 +151,10 @@ class ModularGeometryTests(unittest.TestCase):
                                  shoulder=10, transition=20)
 
     def test_static_height_and_printer_bed_constraints(self):
-        self.assertEqual(s.FLOOR_THICKNESS+s.PANEL_HEIGHT, 46)
-        self.assertEqual(s.PANEL_HEIGHT, 42)
+        self.assertEqual(s.FLOOR_THICKNESS+s.PANEL_HEIGHT, 49.5)
+        self.assertEqual(s.PANEL_HEIGHT, 45.5)
         self.assertAlmostEqual(
-            s.PANEL_HEIGHT-s.ASSUMED_MAX_BOTTLE_DIAMETER, 0.725
+            s.PANEL_HEIGHT-s.ASSUMED_MAX_BOTTLE_DIAMETER, 4.225
         )
         self.assertFalse(fits_bed(s.HALF_LENGTH, s.LAYER_WIDTH))
         self.assertTrue(fits_bed(
@@ -162,10 +162,10 @@ class ModularGeometryTests(unittest.TestCase):
         ))
         summary = static_clearance_summary()
         self.assertAlmostEqual(summary["tote_width_interference"], 6.35)
-        self.assertAlmostEqual(summary["tote_width_interference_with_side_pads"], 8.35)
+        self.assertAlmostEqual(summary["tote_width_interference_with_side_pads"], 6.35)
         self.assertAlmostEqual(
             summary["square_bottle_divider_foundation_plan_overlap"], 0.89375)
-        self.assertAlmostEqual(summary["tote_lid_clearance"], 6.9166, places=3)
+        self.assertAlmostEqual(summary["tote_lid_clearance"], 6.5, places=3)
 
     def test_longitudinal_joint_locations_are_staggered(self):
         side = panel_segments(
@@ -173,7 +173,7 @@ class ModularGeometryTests(unittest.TestCase):
             s.ASSEMBLED_LENGTH-s.CORNER_COLUMN_LENGTH,
             fractions=s.SIDE_PANEL_SECTION_FRACTIONS,
         )
-        divider_start = s.HALF_END_WALL+s.END_RECEIVER_LOCAL_THICKNESS
+        divider_start = s.DIVIDER_PANEL_START
         dividers = panel_segments(
             divider_start, s.ASSEMBLED_LENGTH-divider_start,
             fractions=s.DIVIDER_PANEL_SECTION_FRACTIONS,

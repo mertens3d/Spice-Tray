@@ -30,141 +30,39 @@ class CornerEndGeometryTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 corner_column_geometry()
 
-    def test_end_wall_has_backed_full_height_receivers(self):
+    def test_end_wall_has_six_through_mortises_without_receiver_columns(self):
         adsk = types.ModuleType("adsk")
-        core = types.ModuleType("adsk.core")
-        fusion = types.ModuleType("adsk.fusion")
-        adsk.core, adsk.fusion = core, fusion
-        with patch.dict(sys.modules, {"adsk": adsk, "adsk.core": core,
-                                      "adsk.fusion": fusion}):
-            modular = importlib.import_module("src.assembly.modular")
-            model = MagicMock()
-            body = MagicMock()
-            with patch.object(modular, "_new_panel_body", return_value=body), \
-                 patch.object(modular, "_chamfer_finger_tips"), \
-                 patch.object(modular, "_blend_end_receivers") as blend, \
-                 patch.object(modular, "_round_end_receiver_corners"), \
-                 patch.object(modular, "_cut_endwall_top") as top, \
-                 patch.object(modular, "_round_endwall_top") as rounded, \
-                 patch.object(modular, "_dish_endwall") as dish, \
-                 patch.object(modular, "_cut_rectangles") as cut:
-                modular._end_panel_body(model)
-            self.assertEqual(model.rect.call_count, 3)
-            for call in model.rect.call_args_list:
-                self.assertEqual(call.args[1], 0)
-                self.assertEqual(call.args[3], s.PANEL_HEIGHT)
-            blend.assert_called_once()
-            rectangles = cut.call_args.args[1]
-            self.assertEqual(len(rectangles), 3)
-            self.assertTrue(all(y == 0 and height == s.PANEL_HEIGHT
-                                for _, y, _, height in rectangles))
-            self.assertEqual(cut.call_args.args[2],
-                             s.END_RECEIVER_LOCAL_THICKNESS-s.END_PANEL_THICKNESS)
-            self.assertEqual(cut.call_args.kwargs["sketch_z"], s.END_PANEL_THICKNESS)
-            top.assert_called_once()
-            rounded.assert_called_once()
-            dish.assert_called_once()
-            with patch.object(s, "END_DISH_ENABLED", False), \
-                 patch.object(modular, "_new_panel_body", return_value=body), \
-                 patch.object(modular, "_chamfer_finger_tips"), \
-                 patch.object(modular, "_blend_end_receivers"), \
-                 patch.object(modular, "_round_end_receiver_corners"), \
-                 patch.object(modular, "_cut_endwall_top"), \
-                 patch.object(modular, "_round_endwall_top"), \
-                 patch.object(modular, "_dish_endwall") as disabled, \
-                 patch.object(modular, "_cut_rectangles"):
-                modular._end_panel_body(model)
-            disabled.assert_not_called()
-
-            outline = modular._outline_points(100, s.PANEL_HEIGHT, [(10, 18)],
-                                               s.PANEL_HEIGHT, True, True)
-            index = outline.index((100+s.PANEL_THICKNESS, s.PANEL_HEIGHT))
-            self.assertEqual(outline[index+1], (100+s.PANEL_THICKNESS, 0))
-            sys.modules.pop("src.assembly.modular", None)
-            sys.modules.pop("src.assembly.layer", None)
+        adsk.core, adsk.fusion = types.ModuleType("adsk.core"), types.ModuleType("adsk.fusion")
+        with patch.dict(sys.modules, {"adsk": adsk, "adsk.core": adsk.core,
+                                      "adsk.fusion": adsk.fusion}):
+            module = importlib.import_module("src.assembly.components.end_wall")
+            model, body = MagicMock(), MagicMock()
+            with patch.object(module, "_new_longitudinal_panel_body", return_value=body), \
+                 patch.object(module, "_chamfer_finger_tips"), \
+                 patch.object(module, "_round_end_top"), \
+                 patch.object(module, "corner_tongue_reveal"), \
+                 patch.object(module, "end_seat") as seats, \
+                 patch.object(module, "cut_rounded_openings"):
+                module._end_panel_body(model)
+            self.assertEqual(seats.call_count, 2)
+            self.assertEqual(model.rect.call_count, 6)
+            self.assertEqual(model.extrude.call_count, 6)
+            for call in model.extrude.call_args_list:
+                self.assertEqual(call.args[1], s.END_PANEL_THICKNESS)
+                self.assertEqual(call.args[2], model.ops.CutFeatureOperation)
 
     def test_swoop_heights_and_protected_dish_footprints(self):
         length = s.LAYER_WIDTH-2*s.CORNER_COLUMN_LENGTH
         centers = tuple((s.LAYER_WIDTH/2+(index-1)
                          *(s.SWIM_LANE_CLEAR_WIDTH+s.DIVIDER_PANEL_THICKNESS))
                         -s.CORNER_COLUMN_LENGTH for index in range(3))
-        self.assertAlmostEqual(endwall_height(0, length), s.PANEL_HEIGHT)
+        self.assertAlmostEqual(endwall_height(0, length), s.CORNER_COLUMN_HEIGHT)
         self.assertAlmostEqual(endwall_height(length/2, length)
                                +s.FLOOR_THICKNESS, s.END_PANEL_CENTER_TOP_Z)
         self.assertAlmostEqual(endwall_height(centers[0], length),
                                endwall_height(centers[2], length))
-        dishes = endwall_dishes(length, centers)
-        self.assertEqual(len(dishes), 4)
-        for x0, y0, x1, y1 in dishes:
-            self.assertLess(x0, x1)
-            self.assertLess(y0, y1)
-            self.assertLessEqual(y1, min(endwall_height(x0, length),
-                                         endwall_height(x1, length)))
-            for center in centers:
-                self.assertTrue(x1 <= center-s.END_RECEIVER_LOCAL_THICKNESS/2
-                                or x0 >= center+s.END_RECEIVER_LOCAL_THICKNESS/2)
-        with patch.object(s, "END_DISH_DEPTH", 0.61):
-            with self.assertRaisesRegex(ValueError, "dish depth"):
-                endwall_dishes(length, centers)
-
-    def test_dish_cutter_is_rejected_if_it_exceeds_minimum_thickness(self):
-        adsk = types.ModuleType("adsk")
-        core = types.ModuleType("adsk.core")
-        fusion = types.ModuleType("adsk.fusion")
-        adsk.core, adsk.fusion = core, fusion
-        core.ValueInput = types.SimpleNamespace(createByReal=lambda value: value)
-        with patch.dict(sys.modules, {"adsk": adsk, "adsk.core": core,
-                                      "adsk.fusion": fusion}):
-            modular = importlib.import_module("src.assembly.modular")
-            model = MagicMock()
-            model.root.sketches.add.return_value.profiles.count = 1
-            lofts = model.root.features.loftFeatures
-            feature = lofts.add.return_value
-            feature.bodies.count = 1
-            cutter = feature.bodies.item.return_value
-            cutter.isSolid = True
-            cutter.boundingBox.minPoint.x = 0.0
-            cutter.boundingBox.minPoint.y = 0.0
-            cutter.boundingBox.minPoint.z = 0.0
-            cutter.boundingBox.maxPoint.x = 1.0
-            cutter.boundingBox.maxPoint.y = 1.0
-            cutter.boundingBox.maxPoint.z = 0.061
-            with patch.object(modular, "endwall_dishes",
-                              return_value=((0, 0, 10, 10),)):
-                with self.assertRaisesRegex(RuntimeError, "protected bounds or depth"):
-                    modular._dish_endwall(model, MagicMock(), 10, ())
-            model.root.features.combineFeatures.add.assert_not_called()
-            sys.modules.pop("src.assembly.modular", None)
-            sys.modules.pop("src.assembly.layer", None)
-
-    def test_only_outer_columns_are_built_with_keys(self):
-        adsk = types.ModuleType("adsk")
-        core = types.ModuleType("adsk.core")
-        fusion = types.ModuleType("adsk.fusion")
-        adsk.core, adsk.fusion = core, fusion
-        with patch.dict(sys.modules, {"adsk": adsk, "adsk.core": core,
-                                      "adsk.fusion": fusion}):
-            builders = importlib.import_module("src.assembly.builders")
-            model = MagicMock()
-            groups = [MagicMock(), MagicMock()]
-            with patch.object(builders, "_half_group", side_effect=groups), \
-                 patch.object(builders, "_in_component",
-                              side_effect=lambda model, group, callback: callback()), \
-                 patch.object(builders.modular, "_corner_column",
-                              return_value=MagicMock()) as column, \
-                 patch.object(builders.modular, "_corner_cove") as cove, \
-                 patch.object(builders.modular, "_cut_rectangles") as cut, \
-                 patch.object(builders.layer, "transform"):
-                builders.columns(model)
-            self.assertEqual(column.call_count, 2)
-            self.assertEqual(cove.call_count, 2)
-            self.assertEqual([call.args[1] for call in column.call_args_list], [0, 0])
-            self.assertEqual(cut.call_count, 2)
-            self.assertEqual(model.rect.call_count, 2)
-            self.assertEqual(model.extrude.call_count, 2)
-            sys.modules.pop("src.assembly.builders", None)
-            sys.modules.pop("src.assembly.modular", None)
-            sys.modules.pop("src.assembly.layer", None)
+        self.assertAlmostEqual(endwall_height(s.END_PEAK_START, length), s.PANEL_HEIGHT)
+        self.assertAlmostEqual(endwall_height(length-s.END_PEAK_START, length), s.PANEL_HEIGHT)
 
     def test_corner_coves_revolve_matching_end_profile_above_floor(self):
         adsk = types.ModuleType("adsk")
@@ -200,61 +98,16 @@ class CornerEndGeometryTests(unittest.TestCase):
             sys.modules.pop("src.assembly.modular", None)
             sys.modules.pop("src.assembly.layer", None)
 
-    def test_hardware_builds_all_keys_and_hidden_coupons(self):
+    def test_divider_reinforcements_use_one_face_and_divider_joints(self):
         adsk = types.ModuleType("adsk")
         core = types.ModuleType("adsk.core")
         fusion = types.ModuleType("adsk.fusion")
         adsk.core, adsk.fusion = core, fusion
         with patch.dict(sys.modules, {"adsk": adsk, "adsk.core": core,
                                       "adsk.fusion": fusion}):
-            builders = importlib.import_module("src.assembly.builders")
-            model = MagicMock()
-            groups = [MagicMock(), MagicMock(), MagicMock(), MagicMock()]
-
-            def build_in_group(model, group, callback):
-                if group is groups[3]:
-                    self.assertTrue(group.isLightBulbOn)
-                return callback()
-
-            with patch.object(builders, "_half_group", side_effect=groups), \
-                 patch.object(builders, "_in_component",
-                              side_effect=build_in_group), \
-                 patch.object(builders.modular, "_butterfly_key") as key, \
-                 patch.object(builders.modular, "_rotation_x"), \
-                 patch.object(builders, "_coupon_pair") as pair, \
-                 patch.object(builders, "_coupon_butterfly") as butterfly_coupon, \
-                 patch.object(builders, "_coupon_wall_butterfly") as wall_coupon:
-                builders.hardware(model)
-            self.assertEqual(key.call_count, 14)
-            divider_calls = key.call_args_list[8:]
-            centers = builders.layer.interior_divider_centers()
-            joints = [section[1] for section in builders._divider_sections()[:-1]]
-            for call, (joint, center) in zip(
-                    divider_calls, ((joint, center) for joint in joints for center in centers)):
-                self.assertAlmostEqual(call.args[2], joint)
-                self.assertAlmostEqual(
-                    call.args[3], center+s.DIVIDER_BUTTERFLY_TOTAL_THICKNESS/2)
-                self.assertAlmostEqual(
-                    call.args[4], s.FLOOR_THICKNESS+s.DIVIDER_BUTTERFLY_CENTER_HEIGHT)
-                self.assertEqual(call.args[5], s.DIVIDER_BUTTERFLY_TOTAL_THICKNESS)
-            self.assertEqual(pair.call_count, 3)
-            butterfly_coupon.assert_called_once()
-            self.assertEqual(wall_coupon.call_count, 2)
-            self.assertFalse(groups[3].isLightBulbOn)
-            sys.modules.pop("src.assembly.builders", None)
-            sys.modules.pop("src.assembly.modular", None)
-            sys.modules.pop("src.assembly.layer", None)
-
-    def test_divider_reinforcements_are_symmetric_and_use_divider_joints(self):
-        adsk = types.ModuleType("adsk")
-        core = types.ModuleType("adsk.core")
-        fusion = types.ModuleType("adsk.fusion")
-        adsk.core, adsk.fusion = core, fusion
-        with patch.dict(sys.modules, {"adsk": adsk, "adsk.core": core,
-                                      "adsk.fusion": fusion}):
-            modular = importlib.import_module("src.assembly.modular")
+            modular = importlib.import_module("src.assembly.components.swim_lane")
             model, body = MagicMock(), MagicMock()
-            start = s.HALF_END_WALL+s.END_RECEIVER_LOCAL_THICKNESS
+            start = s.DIVIDER_PANEL_START
             sections = modular.panel_segments(
                 start, s.ASSEMBLED_LENGTH-start, fractions=s.DIVIDER_PANEL_SECTION_FRACTIONS)
             with patch.object(modular, "_panel_occurrence",
@@ -262,12 +115,16 @@ class CornerEndGeometryTests(unittest.TestCase):
                  patch.object(modular, "_rotation_x"), \
                  patch.object(modular, "_new_longitudinal_panel_body", return_value=body), \
                  patch.object(modular, "_chamfer_finger_tips"), \
+                 patch.object(modular, "_round_divider_top"), \
+                 patch.object(modular, "_round_end_tenons"), \
+                 patch.object(modular, "cut_rounded_openings"), \
+                 patch.object(modular, "_panel_seam_reveal"), \
                  patch.object(modular, "_butterfly_pads") as pads:
                 modular._divider_panel(model, *sections[0], 0, False)
             self.assertEqual(pads.call_args.args[4], sections)
-            self.assertEqual(pads.call_args.args[6], (0.5, -0.5))
+            self.assertEqual(pads.call_args.args[6], (1.0,))
             self.assertEqual(pads.call_args.args[8], s.DIVIDER_BUTTERFLY_OUTLINE)
-            sys.modules.pop("src.assembly.modular", None)
+            sys.modules.pop("src.assembly.components.swim_lane", None)
             sys.modules.pop("src.assembly.layer", None)
 
     def test_coupon_insert_is_cut_from_a_single_blank(self):
@@ -277,14 +134,14 @@ class CornerEndGeometryTests(unittest.TestCase):
         adsk.core, adsk.fusion = core, fusion
         with patch.dict(sys.modules, {"adsk": adsk, "adsk.core": core,
                                       "adsk.fusion": fusion}):
-            builders = importlib.import_module("src.assembly.builders")
+            coupons = importlib.import_module("src.assembly.coupons")
             model = MagicMock()
             model.ops.NewBodyFeatureOperation = "new"
             model.ops.JoinFeatureOperation = "join"
-            with patch.object(builders.modular, "_panel_occurrence",
+            with patch.object(coupons.modular, "_panel_occurrence",
                               side_effect=lambda *args: args[-1]()), \
-                 patch.object(builders.modular, "_cut_rectangles") as cut:
-                builders._coupon_pair(model, "Finger coupon", 0, 3, 8, 4, 0.15)
+                 patch.object(coupons.modular, "_cut_rectangles") as cut:
+                coupons._coupon_pair(model, "Finger coupon", 0, coupons.RectCoupon(3, 8, 4, 0.15))
             self.assertEqual(model.rect.call_args_list[1].args, (0, 0, 10, 8, 0))
             self.assertEqual(model.extrude.call_args_list[1].args[1:], (6, "new"))
             self.assertEqual(cut.call_count, 5)
@@ -294,7 +151,7 @@ class CornerEndGeometryTests(unittest.TestCase):
             for call in cut.call_args_list[1:]:
                 self.assertEqual(call.args[2], -4)
                 self.assertEqual(call.kwargs["sketch_z"], 6)
-            sys.modules.pop("src.assembly.builders", None)
+            sys.modules.pop("src.assembly.coupons", None)
             sys.modules.pop("src.assembly.modular", None)
             sys.modules.pop("src.assembly.layer", None)
 
@@ -305,7 +162,7 @@ class CornerEndGeometryTests(unittest.TestCase):
         adsk.core, adsk.fusion = core, fusion
         with patch.dict(sys.modules, {"adsk": adsk, "adsk.core": core,
                                       "adsk.fusion": fusion}):
-            modular = importlib.import_module("src.assembly.modular")
+            modular = importlib.import_module("src.assembly.components.floor")
             model, body = MagicMock(), MagicMock()
             with patch.object(modular, "_cut_rectangles") as cut:
                 modular._base_slots(model, body)
@@ -325,7 +182,7 @@ class CornerEndGeometryTests(unittest.TestCase):
                                         for rect in rectangles))
             self.assertTrue(all(x+width <= s.HALF_LENGTH+1e-8
                                 for x, _, width, _ in rectangles))
-            sys.modules.pop("src.assembly.modular", None)
+            sys.modules.pop("src.assembly.components.floor", None)
             sys.modules.pop("src.assembly.layer", None)
 
 

@@ -328,14 +328,12 @@ def longitudinal_profile(start, end, length=S.ASSEMBLED_LENGTH,
 
 
 def endwall_profile(length=None, flat=None, center_z=None):
-    """Return the common endwall top in panel-local coordinates."""
+    """Current endwall silhouette, local panel coordinates."""
+    from .wall_profiles import end_profile
     length = S.LAYER_WIDTH-2*S.CORNER_COLUMN_LENGTH if length is None else length
-    flat = S.END_PANEL_TOP_FLAT if flat is None else flat
-    center_z = S.END_PANEL_CENTER_TOP_Z if center_z is None else center_z
-    return longitudinal_profile(
-        0, length, length=length, high=S.PANEL_HEIGHT,
-        low=center_z-S.FLOOR_THICKNESS, shoulder=flat,
-        transition=length/2-flat)
+    if flat is not None or center_z is not None:
+        raise ValueError("Stage 7 end profiles use the shared config parameters")
+    return end_profile(length)
 
 
 def endwall_height(x, length=None):
@@ -401,8 +399,7 @@ def static_clearance_summary():
         ),
         "tote_width_interference": S.LAYER_WIDTH-S.TOTE_WIDTH,
         "tote_width_interference_with_side_pads": (
-            S.LAYER_WIDTH+2*(S.SIDE_BUTTERFLY_TOTAL_THICKNESS-S.PANEL_THICKNESS)
-            -S.TOTE_WIDTH
+            S.LAYER_WIDTH-S.TOTE_WIDTH
         ),
         "square_bottle_divider_foundation_plan_overlap": max(
             0.0, foundation_profile(S.FOUNDATION_DIVIDER_RECEIVER_WIDTH)[2]
@@ -420,3 +417,13 @@ def static_clearance_summary():
             S.TOTE_HEIGHT-layer_top >= S.RESERVED_LID_CLEARANCE
         ),
     }
+
+
+def divider_organic_profile(start, end, divider_y):
+    from .wall_profiles import divider_profile
+    return divider_profile(start, end, divider_y)
+
+
+def side_organic_profile(start, end):
+    from .wall_profiles import side_profile
+    return side_profile(start, end)

@@ -1,5 +1,31 @@
 # SpiceTray Changelog
 
+## V16 Stage 7 — organic flat-panel candidate
+- New inboard stacking crests, lower corners and lower center crest.
+- Replaced projecting end receivers with paired through-tenons and mortises.
+- Added constrained rounded wall Voronoi openings and final-surface seam bevels.
+- Reworked pad handedness for flat printing; updated floor slots and key placements.
+- Split component builders and shared geometry; preserved mirrored/reuse pipeline.
+- 73/75 tests pass; prior two inactive legacy failures remain. Fusion review pending.
+
+## V16 Stage 6 — Voronoi floor candidate
+- Added a default optional Voronoi floor with 60 R1 rounded cells per half,
+  symmetric staggered site fields, minimum 3 mm ribs and protected foundation,
+  corner and seam bands. Retained the diamond lattice selection.
+- Shared one deferred-compute sketch/cut/join workflow for either pattern; all
+  floor thickness, joints, assembly grouping and wall geometry remain unchanged.
+- 68 of 70 tests passed, including 14 new floor tests; two disabled legacy wall
+  perforation tests already fail in the baseline. Fusion and physical validation pending.
+
+## V16 Stage 5.1 — component reuse candidate
+- Retained Stage 3–5 profiles, dimensions, lofts and joint reveals.
+- Reused one master for floor halves, endwalls, each bridge family and each key type.
+- Derived true reflected corner, outer sidewall and divider-end variants from masters.
+- Preserved group-local ownership, visibility and selective rebuild.
+- Added per-layer quantities, one final solid per reflected part, volume/bounds checks,
+  and mocked reuse/placement tests. Opposite-side rounding now mirrors the master.
+- Fusion runtime and physical testing remain pending; Stage 6 floor unchanged.
+
 ## V16 Stage 2 — endwall review candidate
 - Preserved Stage 1 at `b009c6c` and archived its design state.
 - Added a tangent-arc endwall swoop, 2 mm receiver-root blends, selected R0.8 top-edge
