@@ -259,7 +259,7 @@ def _corner_cove(model, y):
         sketch.profiles.item(0), axis, model.ops.JoinFeatureOperation)
     if not feature_input:
         raise RuntimeError("Could not define corner cove revolution")
-    angle = math.pi/2 if y == 0 else -math.pi/2
+    angle = -math.pi/2 if y == 0 else math.pi/2
     if not feature_input.setAngleExtent(False, adsk.core.ValueInput.createByReal(angle)):
         raise RuntimeError("Could not set corner cove angle")
     if not revolutions.add(feature_input):

@@ -170,7 +170,7 @@ BOTTLE_INVENTORY_MM = {
 }
 
 # V15 modular assembly parameters, in millimeters.
-DESIGN_VERSION = "V15.1"
+DESIGN_VERSION = "V16 Stage 1"
 PART = 'assembled'
 FLOOR_THICKNESS = 4.0
 RIB_DEPTH = FLOOR_THICKNESS

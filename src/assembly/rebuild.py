@@ -105,8 +105,10 @@ def run(model, requested, builders, include_dependencies=False,
                 failed[name] += "; partial group could not be removed"
         finally:
             tracker.group_complete()
+    if not model.design.activateRootComponent():
+        unresolved.append("Could not activate the root component; activate it manually.")
     if validate_interfaces:
         unresolved.append("Mating-interface validation is not yet implemented.")
     if unresolved:
-        tracker.log.operation_complete("Assembly joints", "; ".join(unresolved), 0.0)
+        tracker.log.operation_complete("Assembly review", "; ".join(unresolved), 0.0)
     return completed, failed, unresolved, selected

@@ -1,10 +1,21 @@
-# SpiceTray V15.1 handoff
+# SpiceTray V16 Stage 1 handoff
 
 ## Status
 
-V15 is preserved in Git at `d9d366a`; V15.1 is an uncommitted review candidate.
-`docs/DESIGN_STATE.md` is the current authoritative specification. The V15 state is
-archived in `docs/versions/V15-design-state.md`. Do not print full-size parts yet.
+V15.1 is preserved in Git at `c131541`, and V15 at `d9d366a`.
+`docs/DESIGN_STATE.md` is the current authoritative specification. The previous state is
+archived in `docs/versions/V15.1-design-state.md`. Do not print full-size parts yet.
+
+Stage 1 reverses the corner-cove revolution direction: -90 degrees at Y=0, +90 at the
+opposite primary column. Floor and wall builders and all joint dimensions remain unchanged.
+Fusion completed a Corner Columns-only rebuild; the supplied close-up and user review
+show the malformed sweep substantially improved. The user considers the immediate defect
+fixed but expects later refinement. No new organic column surfacing was added beyond the
+corrected cove. Stop for explicit approval before Stage 2.
+
+After rebuilds the script now activates the root component, reporting activation failure.
+This was added after the Fusion corner run: it has mocked-test coverage but has not yet
+been exercised in Fusion. Until then, activate the root manually if other parts are ghosted.
 
 V15.1 adds six individually selectable divider butterfly keys and matching mortises,
 reduces side reinforcement to 4 mm total, adds symmetric 3.5 mm divider reinforcement,
@@ -15,7 +26,7 @@ remain in place.
 
 ## Limitations and evidence
 
-- 28 focused Python/mocked tests pass; compilation and Pylance syntax checks pass.
+- 29 focused Python/mocked tests pass; compilation and Pylance syntax checks pass.
   The earlier V15 full suite had two pre-existing legacy wall-pattern errors; the
   full suite was not rerun for V15.1.
 - A V15.1 all-groups Fusion run logged completion of the floor, columns, sidewalls,
@@ -23,12 +34,11 @@ remain in place.
   constructing a sidewall coupon: no pad blend edges were found. The coupon subgroup was
   hidden during construction, a possible cause. It is now hidden only after construction;
   this change requires a Fusion retry.
-- The user reports most of the model is not visible after the all-groups run. Those
-  groups exist according to the dialog and their builders completed according to the log.
-  Their effective visibility and Fusion's active component have not been verified.
-- Cove continuity, groove trimming, butterfly mating, new coupons and visual/physical fit
-  remain unverified. The local 2.4 mm web is nominal; remaining material after blending
-  has not been measured in CAD.
+- A nested active component was suspected to cause ghosting in the earlier all-groups run.
+  Root activation is implemented but not yet verified in Fusion.
+- One rebuilt corner was visually reviewed; all-corner continuity, section/interference
+  checks, groove trimming, butterfly mating, new coupons and physical fit remain unverified.
+  The local 2.4 mm web is nominal; remaining material after blending has not been measured.
 - End foundation radius and shoulder have separate configuration inputs, but the current
   revolved corner requires them to equal the side foundation values. The column builder
   explicitly rejects mismatches rather than creating a discontinuity. A variable-profile
@@ -50,10 +60,10 @@ remain in place.
 
 ## Manual review sequence
 
-In Fusion, activate the top-level design and inspect browser light bulbs for the floor and
-other missing groups; the run log shows their builders completed. Selectively rebuild only
-`Joining Hardware` to test the coupon visibility change. Check errors, section views and collisions at
-the coves and joints. Turn on the hidden `Joint Fit Coupons` subgroup and export the
+In Fusion, activate the top-level design if needed and inspect browser light bulbs for any
+missing groups. On a future requested rebuild, verify that root activation works.
+Selectively rebuild only `Joining Hardware` when requested to test the coupon visibility change.
+Check section views and collisions at the coves and joints. Turn on the hidden `Joint Fit Coupons` subgroup and export the
 individual pieces. Print representative coupons and verify clearance before full parts.
 Keep `logs/SpiceTray.log` if a build fails. The future Voronoi floor is documented only;
 the existing diamond lattice remains active.

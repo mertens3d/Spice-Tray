@@ -119,9 +119,9 @@ class CornerEndGeometryTests(unittest.TestCase):
             self.assertEqual(arc.call_args.args[0], (shoulder, 14, 9))
             self.assertEqual(arc.call_args.args[2], (outer, 14, 4))
             revolve = model.root.features.revolveFeatures.createInput.return_value
-            revolve.setAngleExtent.assert_called_with(False, math.pi/2)
-            modular._corner_cove(model, s.LAYER_WIDTH-s.CORNER_COLUMN_WIDTH)
             revolve.setAngleExtent.assert_called_with(False, -math.pi/2)
+            modular._corner_cove(model, s.LAYER_WIDTH-s.CORNER_COLUMN_WIDTH)
+            revolve.setAngleExtent.assert_called_with(False, math.pi/2)
             with patch.object(s, "END_FOUNDATION_RADIUS", 4.0):
                 with self.assertRaisesRegex(ValueError, "matching side and end"):
                     modular._corner_cove(model, 0)

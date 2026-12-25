@@ -1,5 +1,16 @@
 # SpiceTray Changelog
 
+## V16 Stage 1 — corner sweep correction
+- Preserved V15.1 at `c131541` and archived its design state.
+- Reversed the quarter-revolution directions so the column cove sweeps into the intended
+  corner instead of over an adjoining foundation. All existing dimensions are unchanged.
+- The Corner Columns-only Fusion rebuild completed. One close-up was visually reviewed;
+  the user considers the immediate defect fixed, with further refinement deferred.
+- Added automatic root-component activation after rebuilds; 29 focused tests, compilation
+  and Pylance syntax checks pass. Root activation itself has not yet run in Fusion.
+- Sections, interference, printability and physical fit remain unverified; later V16 stages
+  require explicit approval.
+
 ## V15.1 — unvalidated joint and cove candidate
 - Preserved V15 as `d9d366a` and archived its design state.
 - Reduced side pads to 4 mm total, added symmetric 3.5 mm divider pads and six divider

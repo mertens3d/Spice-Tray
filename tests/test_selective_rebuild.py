@@ -1,5 +1,6 @@
 import unittest
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 from src.assembly import names, rebuild
 
@@ -71,6 +72,8 @@ class SelectiveRebuildTests(unittest.TestCase):
         self.tracker = Tracker()
         viewport = SimpleNamespace(fit=lambda: None, refresh=lambda: None)
         self.model = SimpleNamespace(root=self.root, tracker=self.tracker,
+                                     design=SimpleNamespace(
+                                         activateRootComponent=Mock(return_value=True)),
                                      identity_transform=lambda: None,
                                      app=SimpleNamespace(activeViewport=viewport))
         self.calls = []
@@ -101,6 +104,15 @@ class SelectiveRebuildTests(unittest.TestCase):
         self.assertFalse(old_side.isValid)
         self.assertEqual([name for name, _ in self.calls], [names.SIDEWALLS]*2)
         self.assertEqual(len(self.root.occurrences), 2)
+        self.assertEqual(self.model.design.activateRootComponent.call_count, 3)
+
+    def test_root_activation_failure_is_reported(self):
+        self.model.design.activateRootComponent.return_value = False
+        completed, failed, unresolved, _ = rebuild.run(
+            self.model, (names.COLUMNS,), self.builders)
+        self.assertEqual(completed, [names.COLUMNS])
+        self.assertFalse(failed)
+        self.assertIn("activate the root component", unresolved[0])
 
     def test_unowned_named_component_is_not_deleted(self):
         existing = self.root.occurrences.addNewComponent(None)

@@ -13,6 +13,7 @@ class Model:
         design = adsk.fusion.Design.cast(self.app.activeProduct)
         if not self.document or not design:
             raise RuntimeError("Open a Fusion design before running SpiceTray.")
+        self.design = design
         if draft_run_id and not active_design:
             try:
                 from ..utils.drafts import mark_as_draft

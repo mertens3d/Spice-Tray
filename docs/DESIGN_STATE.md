@@ -1,8 +1,9 @@
 # SpiceTray — Canonical mechanical design specification
 
-**Design baseline:** V15.1 candidate | **Status:** partial Fusion execution; physical
-validation pending. V15 is preserved at `d9d366a` and V14.2 at `b68a6ea`. Do not use
-this candidate for full-size printing or with valuable external references.
+**Design baseline:** V16 Stage 1 candidate | **Status:** corner-only Fusion rebuild and
+visual review completed; detailed interface and physical validation pending. V15.1 is
+preserved at `c131541`, V15 at `d9d366a`, and V14.2 at `b68a6ea`. Do not use this
+candidate for full-size printing or with valuable external references.
 
 ## 1. Authority and status
 
@@ -12,7 +13,8 @@ be calculated from its inputs. `AGENTS.md` governs code architecture and validat
 `docs/HANDOFF.md` records implementation state, deviations and evidence. Historical designs
 are archived under `docs/versions/`; V13.6 is preserved in Git as commit `4097024`.
 
-V15.1 supersedes the archived V15 state where the two differ. Current builders
+V16 Stage 1 changes only the V15.1 corner sweep and rebuild focus behavior; later V16
+stages remain unimplemented. Current builders
 are transitional: the selected independent corner-column strategy changes the former
 integrated column/base into separate printed parts. Do not assume the old floor and column
 connection, corrected profiles, or mating interfaces have been validated.
@@ -39,6 +41,9 @@ handled safely or verified. Do not use the script in a design containing such re
 Failed replacements can leave the old group absent; the implementation is not transactional.
 Mating-interface validation is not implemented and is reported as such.
 Restart the script manually to open the selection dialog for each rebuild.
+After selected rebuilds, the script requests activation of the root component to avoid
+ghosting caused by a nested active component; failure is reported. This focus change
+has automated coverage but has not yet been exercised in Fusion.
 
 Top-level browser visibility controls cover each type, bottles, tote and all bridging panels.
 The user manages visibility manually in Fusion; primary/mirrored halves are organized beneath
@@ -164,12 +169,14 @@ approved by the user to preserve R5 and the 15.2 mm width; it is not tangent.
 The corner cove is joined to each column, not duplicated in the floor. At the near end
 its revolved cross-section lies in the column's X,Y=0..14 quadrant and above Z=4. Its
 X/Z profile matches the end foundation (inner X=3.15, shoulder end X=4.35, outer X=9.35)
-and revolves 90 degrees about the vertical axis at (14,14); the opposite column uses the
-reflected axis and opposite angle. Cut the panel grooves after joining the cove. The
+and revolves about the vertical axis at (14,14): Fusion extent -90 degrees for the
+Y=0 primary column and +90 degrees for the opposite primary column. The sign is specific
+to the existing sketch axis and Fusion revolution convention. Cut the panel grooves after joining the cove. The
 mirrored primary columns produce the opposite-end coves. Floor foundations stop at the
 column boundary; the column cove meets them there without intentionally overlapping their
-volumes. Column/cove and floor/cove contact, groove cuts and surface continuity require
-Fusion section and interference checks.
+volumes. The user-reviewed rebuilt corner looks substantially better, but further design
+refinement is deferred. Column/cove and floor/cove contact, groove cuts and surface
+continuity still require Fusion section and interference checks.
 
 End foundation radius and shoulder have separate inputs. **Current limitation:** the
 revolved corner requires the side and end profiles to match and rejects unequal settings;
@@ -330,8 +337,10 @@ physical performance.
 ### Outstanding geometry corrections
 
 The user reported the earlier longitudinal wall profiles looked good. V15.1 component
-builders ran in Fusion, except that hardware failed during coupon construction. Coves,
-reinforced wall joints and revised coupons are not yet visually verified in Fusion.
+builders ran in Fusion, except that hardware failed during coupon construction. A V16
+corner-only rebuild completed, and one supplied corner close-up was visually reviewed;
+the user considers the immediate defect fixed. Other corners, reinforced wall joints and
+revised coupons need further inspection.
 Still required: check R5 foundation interference, receiver and bottle clearances,
 panel seating and flush undersides; verify strap reinforcement and add necessary stacking supports.
 Keep wall lightening off until the structural geometry is reviewed and approved.
@@ -361,9 +370,10 @@ are resolved by measurement or a user-approved design change.
 
 The user reports that V13.6 printed successfully and appears reasonably strong; destructive
 strength testing was not performed. V15's corrected hardware build reached the final
-butterfly coupon in Fusion without a logged exception. In a V15.1 all-groups Fusion run, hardware failed while
-constructing a wall coupon; other group builders completed. The user reports that most
-of the model is not visible; effective visibility and active component need inspection.
+butterfly coupon in Fusion without a logged exception. In a V15.1 all-groups Fusion run,
+hardware failed while constructing a wall coupon; other group builders completed.
+An active nested component was a suspected cause of ghosting; automatic root activation
+after rebuild is newly implemented and still needs Fusion verification.
 Component alignment, insertion order, bottle/tote interference and physical behavior remain
 unverified.
 V13.6 geometry is archived in `docs/versions/V13.6.md` and preserved at Git commit

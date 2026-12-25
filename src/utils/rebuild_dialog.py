@@ -71,7 +71,7 @@ class _Execute(adsk.core.CommandEventHandler):
             if skipped:
                 text += "\nNot built: " + ", ".join(skipped)
             if unresolved:
-                text += "\nUnresolved joints/validation: " + "; ".join(unresolved)
+                text += "\nUnresolved: " + "; ".join(unresolved)
             clearance = static_clearance_summary()
             if clearance["tote_width_interference_with_side_pads"] > 0:
                 text += ("\nAssumed tote width excess with side pads: "
